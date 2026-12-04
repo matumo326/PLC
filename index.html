@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ラダーでMicroPython3</title>
+<title>ラダーでMicroPython4</title>
 <style>
 :root{
   --bg:#f4f6fb; --panel:#fff; --ink:#1f2937; --sub:#6b7280; --line:#d7dce6;
@@ -200,7 +200,7 @@ const BOARDS = {
 };
 
 const TOOLS = [
-  {id:'select', label:'選択', hint:'マスをクリックで選択。部品はドラッグで移動（Ctrl を押しながらでコピー）。ダブルクリックでデバイス変更、Delete で消去。',
+  {id:'select', label:'選択', hint:'マスをクリックで選択。部品はドラッグで移動。部品の上に落とすと並列（Ctrl でコピー、Shift で入れ替え）。ダブルクリックでデバイス変更、Delete で消去。',
    icon:'<rect x="18" y="4" width="20" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>'},
   {id:'NO', label:'A接点', hint:'線の上のマスをクリックして A接点（ONのときつながる）を置きます。',
    icon:'<line x1="2" y1="13" x2="22" y2="13"/><line x1="22" y1="3" x2="22" y2="23"/><line x1="34" y1="3" x2="34" y2="23"/><line x1="34" y1="13" x2="54" y2="13"/>'},
@@ -234,16 +234,21 @@ const svg = $('ladder');
 
 function emptyRow(){ return {c:Array(COLS).fill(null), coil:null, v:Array(COLS).fill(false)}; }
 function isMain(r){ return r===0 || !P.rows[r-1].v.some(Boolean); }
-/* 行の中で「線がつながっている範囲」[L,R)（マス番号）。主線（回路の1行目）は常に全体 */
-function rowSpan(r){
-  const rows = P.rows, row = rows[r], n = rows.length;
-  if(isMain(r)) return [0, COLS];
-  let L = Infinity, R = -Infinity;
-  row.c.forEach((e,c) => { if(e){ L = Math.min(L,c); R = Math.max(R,c+1); } });
-  rows[r-1].v.forEach((v,c) => { if(v){ L = Math.min(L,c+1); R = Math.max(R,c+1); } });
-  if(r < n-1) row.v.forEach((v,c) => { if(v){ L = Math.min(L,c+1); R = Math.max(R,c+1); } });
-  if(row.coil){ R = COLS; if(L===Infinity) L = COLS; }
-  return L===Infinity ? [0,0] : [L, R];
+/* 各マスに線が通っているか。主線（回路の1行目）は常に全部。
+   並列の行は、縦線（と左の母線）で区切った区間のうち、部品がある区間だけ線が通る */
+function wired(r){
+  const rows = P.rows, row = rows[r], n = rows.length, w = Array(COLS).fill(false);
+  if(isMain(r)) return w.fill(true);
+  const A = new Set([0]);
+  rows[r-1].v.forEach((v,c) => { if(v) A.add(c+1); });
+  if(r < n-1) row.v.forEach((v,c) => { if(v) A.add(c+1); });
+  const pts = [...A].sort((a,b) => a-b); if(pts[pts.length-1] !== COLS) pts.push(COLS);
+  for(let k=0;k<pts.length-1;k++){
+    const a = pts[k], b = pts[k+1]; let has = false;
+    for(let c=a;c<b;c++) if(row.c[c]) has = true;
+    if(has) for(let c=a;c<b;c++) w[c] = true;
+  }
+  return w;
 }
 function newProject(board, withSample){
   const p = {ver:1, board, rows:[], io:{X:[],Y:[]}, cm:{}};
@@ -357,10 +362,10 @@ function renderLadder(){
   s += `<line class="bus el" x1="${RB}" y1="${TOP}" x2="${RB}" y2="${TOP+n*CH}"/>`;
   for(let r=0;r<n;r++){
     const row = rows[r];
-    const [L,R] = rowSpan(r), y = ycOf(r);
+    const wr = wired(r), y = ycOf(r);
     for(let c=0;c<COLS;c++){
       if(row.c[c]) s += drawContact(r,c,row.c[c]);
-      else if(c>=L && c<R) s += `<line class="el" x1="${LB+c*CW}" y1="${y}" x2="${LB+(c+1)*CW}" y2="${y}"/>`;
+      else if(wr[c]) s += `<line class="el" x1="${LB+c*CW}" y1="${y}" x2="${LB+(c+1)*CW}" y2="${y}"/>`;
     }
     if(row.coil) s += drawCoil(r,row.coil);
     else if(isMain(r)) s += `<line class="el" x1="${LB+COLS*CW}" y1="${y}" x2="${RB}" y2="${y}"/>`;
@@ -435,7 +440,19 @@ $('bDelRow').onclick = () => {
 };
 
 
-/* ===== ドラッグで移動（Ctrl / Alt を押しながらでコピー） ===== */
+
+/* (r,c) の部品に el を並列につなぐ。使った行番号を返す */
+function addParallel(r, c, el){
+  const rows = P.rows, isCoil = c===COLS, j = r + 1;
+  const sameRung = rows[r].v.some(Boolean) && j < rows.length;
+  let ok = false;
+  if(sameRung){ const row = rows[j]; ok = isCoil ? !row.coil : (!row.c[c] && !wired(j)[c]); }
+  if(!ok){ const nr = emptyRow(); nr.v = rows[r].v.slice(); rows.splice(j, 0, nr); }
+  if(isCoil){ rows[r].v[COLS-1] = true; rows[j].coil = el; }
+  else { if(c > 0) rows[r].v[c-1] = true; rows[r].v[c] = true; rows[j].c[c] = el; }
+  return j;
+}
+/* ===== ドラッグで移動（部品の上なら並列、Ctrl/Alt でコピー、Shift で入れ替え） ===== */
 let drag = null, suppressClick = false;
 function svgPt(x, y){ const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
 function cellAt(x, y){
@@ -496,6 +513,16 @@ function endDrag(e, cancel){
   if(t.r === P.rows.length) P.rows.push(emptyRow());
   const src = P.rows[d.r], dst = P.rows[t.r];
   const clone = o => o ? JSON.parse(JSON.stringify(o)) : o;
+  const tgtEl = t.c===COLS ? dst.coil : dst.c[t.c];
+  if(tgtEl && tgtEl.t!=='H' && !e.shiftKey){
+    const a = d.c===COLS ? src.coil : src.c[d.c];
+    const el = copy ? clone(a) : a;
+    if(!copy){ if(d.c===COLS) src.coil = null; else src.c[d.c] = null; }
+    const j = addParallel(t.r, t.c, el);
+    sel = {r:j, c:t.c};
+    commit(); toast('並列につなぎました（Shift を押しながらだと入れ替え）');
+    return;
+  }
   if(d.c===COLS){ const a = src.coil, b = dst.coil; dst.coil = copy ? clone(a) : a; if(!copy) src.coil = b; }
   else { const a = src.c[d.c], b = dst.c[t.c]; dst.c[t.c] = copy ? clone(a) : a; if(!copy) src.c[d.c] = b; }
   sel = {r:t.r, c:t.c};
@@ -741,10 +768,10 @@ function genCode(){
     if(!hasCoil){ if(hasAny) warns.push(`回路${k+1}：コイルがないので何も動きません`); return; }
     const rr = [], ll = [];
     idxs.forEach((i,ii) => {
-      const row = rows[i], enc = [], [L,R] = rowSpan(i);
+      const row = rows[i], enc = [], wr = wired(i);
       for(let c=0;c<COLS;c++){
         const e = row.c[c];
-        if(!e) enc.push(c>=L && c<R ? [3] : null);
+        if(!e) enc.push(wr[c] ? [3] : null);
         else if(e.t==='H') enc.push([3]);
         else { if(!e.d){ errs.push(`回路${k+1}：デバイスが決まっていない接点があります`); enc.push(null); continue; }
                used.add(e.d); enc.push([e.t==='NO'?1:2, e.d[0], +e.d.slice(1)]); }
