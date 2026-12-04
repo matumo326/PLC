@@ -196,13 +196,11 @@ const BOARDS = {
 const TOOLS = [
   {id:'select', label:'選択', hint:'マスをクリックで選択。ダブルクリックでデバイスを変更、Delete キーで消去。',
    icon:'<rect x="18" y="4" width="20" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>'},
-  {id:'NO', label:'A接点', hint:'マスをクリックして A接点（ONのときつながる）を置きます。',
+  {id:'NO', label:'A接点', hint:'線の上のマスをクリックして A接点（ONのときつながる）を置きます。',
    icon:'<line x1="2" y1="13" x2="22" y2="13"/><line x1="22" y1="3" x2="22" y2="23"/><line x1="34" y1="3" x2="34" y2="23"/><line x1="34" y1="13" x2="54" y2="13"/>'},
-  {id:'NC', label:'B接点', hint:'マスをクリックして B接点（ONのとき切れる）を置きます。',
+  {id:'NC', label:'B接点', hint:'線の上のマスをクリックして B接点（ONのとき切れる）を置きます。',
    icon:'<line x1="2" y1="13" x2="22" y2="13"/><line x1="22" y1="3" x2="22" y2="23"/><line x1="34" y1="3" x2="34" y2="23"/><line x1="34" y1="13" x2="54" y2="13"/><line x1="18" y1="22" x2="38" y2="4"/>'},
-  {id:'H', label:'横線', hint:'マスをクリックして横線を置きます（もう一度クリックで消えます）。',
-   icon:'<line x1="2" y1="13" x2="54" y2="13"/>'},
-  {id:'V', label:'縦線', hint:'クリックしたマスの右側から、下の行へ縦線を引きます（もう一度で消えます）。',
+  {id:'V', label:'縦線', hint:'クリックしたマスの右側から下の行へ縦線を引いて、並列（OR）回路を作ります。もう一度クリックで消えます。',
    icon:'<line x1="10" y1="6" x2="40" y2="6"/><line x1="40" y1="6" x2="40" y2="22"/><line x1="10" y1="22" x2="40" y2="22"/>'},
   {id:'gap'},
   {id:'OUT', label:'コイル', hint:'クリックした行の右端にコイルを置きます。',
@@ -216,7 +214,7 @@ const TOOLS = [
   {id:'CTU', label:'カウンタ', hint:'クリックした行の右端にカウンタを置きます。C の接点は、設定回数に達すると ON。リセットコイルで0に戻ります。',
    icon:'<line x1="2" y1="13" x2="12" y2="13"/><rect x="12" y="3" width="32" height="20" rx="2" fill="none"/><text x="28" y="17" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">CTU</text><line x1="44" y1="13" x2="54" y2="13"/>'},
   {id:'gap'},
-  {id:'erase', label:'消す', hint:'クリックしたマスの部品を消します（縦線は「縦線」でもう一度クリック）。',
+  {id:'erase', label:'消す', hint:'クリックしたマスの部品を消して線に戻します（縦線は「縦線」でもう一度クリック）。',
    icon:'<path d="M14 20 L28 6 L40 18 L32 24 L20 24 Z" fill="none"/><line x1="20" y1="24" x2="48" y2="24"/>'}
 ];
 
@@ -229,18 +227,29 @@ const $ = id => document.getElementById(id);
 const svg = $('ladder');
 
 function emptyRow(){ return {c:Array(COLS).fill(null), coil:null, v:Array(COLS).fill(false)}; }
+function isMain(r){ return r===0 || !P.rows[r-1].v.some(Boolean); }
+/* 行の中で「線がつながっている範囲」[L,R)（マス番号）。主線（回路の1行目）は常に全体 */
+function rowSpan(r){
+  const rows = P.rows, row = rows[r], n = rows.length;
+  if(isMain(r)) return [0, COLS];
+  let L = Infinity, R = -Infinity;
+  row.c.forEach((e,c) => { if(e){ L = Math.min(L,c); R = Math.max(R,c+1); } });
+  rows[r-1].v.forEach((v,c) => { if(v){ L = Math.min(L,c+1); R = Math.max(R,c+1); } });
+  if(r < n-1) row.v.forEach((v,c) => { if(v){ L = Math.min(L,c+1); R = Math.max(R,c+1); } });
+  if(row.coil){ R = COLS; if(L===Infinity) L = COLS; }
+  return L===Infinity ? [0,0] : [L, R];
+}
 function newProject(board, withSample){
   const p = {ver:1, board, rows:[], io:{X:[],Y:[]}, cm:{}};
   P = p; applyBoard(board);
   if(withSample){
-    const H = {t:'H'};
-    const r0 = emptyRow(); r0.c[0]={t:'NO',d:'X0'}; r0.c[1]={t:'NC',d:'X1'}; for(let c=2;c<COLS;c++) r0.c[c]={...H}; r0.coil={t:'OUT',d:'Y0'}; r0.v[0]=true;
+    const r0 = emptyRow(); r0.c[0]={t:'NO',d:'X0'}; r0.c[1]={t:'NC',d:'X1'}; r0.coil={t:'OUT',d:'Y0'}; r0.v[0]=true;
     const r1 = emptyRow(); r1.c[0]={t:'NO',d:'Y0'};
-    const r2 = emptyRow(); r2.c[0]={t:'NO',d:'Y0'}; for(let c=1;c<COLS;c++) r2.c[c]={...H}; r2.coil={t:'TON',d:'T0',p:3};
-    const r3 = emptyRow(); r3.c[0]={t:'NO',d:'T0'}; for(let c=1;c<COLS;c++) r3.c[c]={...H}; r3.coil={t:'OUT',d:'Y1'};
-    const r4 = emptyRow(); r4.c[0]={t:'NO',d:'X0'}; for(let c=1;c<COLS;c++) r4.c[c]={...H}; r4.coil={t:'CTU',d:'C0',p:5};
-    const r5 = emptyRow(); r5.c[0]={t:'NO',d:'C0'}; for(let c=1;c<COLS;c++) r5.c[c]={...H}; r5.coil={t:'OUT',d:'M0'};
-    const r6 = emptyRow(); r6.c[0]={t:'NO',d:'X1'}; for(let c=1;c<COLS;c++) r6.c[c]={...H}; r6.coil={t:'RST',d:'C0'};
+    const r2 = emptyRow(); r2.c[0]={t:'NO',d:'Y0'}; r2.coil={t:'TON',d:'T0',p:3};
+    const r3 = emptyRow(); r3.c[0]={t:'NO',d:'T0'}; r3.coil={t:'OUT',d:'Y1'};
+    const r4 = emptyRow(); r4.c[0]={t:'NO',d:'X0'}; r4.coil={t:'CTU',d:'C0',p:5};
+    const r5 = emptyRow(); r5.c[0]={t:'NO',d:'C0'}; r5.coil={t:'OUT',d:'M0'};
+    const r6 = emptyRow(); r6.c[0]={t:'NO',d:'X1'}; r6.coil={t:'RST',d:'C0'};
     p.rows = [r0,r1,r2,r3,r4,r5,r6];
     p.cm.Y0 = p.cm.Y0 || 'ランプ'; p.cm.T0 = '3秒'; p.cm.C0 = '5回'; p.cm.M0 = '5回押した';
   } else {
@@ -341,8 +350,13 @@ function renderLadder(){
   s += `<line class="bus el" x1="${RB}" y1="${TOP}" x2="${RB}" y2="${TOP+n*CH}"/>`;
   for(let r=0;r<n;r++){
     const row = rows[r];
-    for(let c=0;c<COLS;c++) if(row.c[c]) s += drawContact(r,c,row.c[c]);
+    const [L,R] = rowSpan(r), y = ycOf(r);
+    for(let c=0;c<COLS;c++){
+      if(row.c[c]) s += drawContact(r,c,row.c[c]);
+      else if(c>=L && c<R) s += `<line class="el" x1="${LB+c*CW}" y1="${y}" x2="${LB+(c+1)*CW}" y2="${y}"/>`;
+    }
     if(row.coil) s += drawCoil(r,row.coil);
+    else if(isMain(r)) s += `<line class="el" x1="${LB+COLS*CW}" y1="${y}" x2="${RB}" y2="${y}"/>`;
     if(r<n-1) row.v.forEach((v,c) => { if(v){ const X = LB+(c+1)*CW; s += `<line class="vl el" x1="${X}" y1="${ycOf(r)}" x2="${X}" y2="${ycOf(r+1)}"/>`; } });
   }
   s += `<text class="endt" x="${LB-30}" y="${TOP+n*CH+28}">END</text>`;
@@ -354,13 +368,6 @@ function renderLadder(){
 
 /* ===== 編集 ===== */
 function commit(){ save(); renderLadder(); renderCode(); }
-function autofill(r){
-  const row = P.rows[r];
-  let last = -1; for(let c=0;c<COLS;c++) if(row.c[c]) last = c;
-  let start = last + 1;
-  if(last < 0 && r > 0){ let b = -1; P.rows[r-1].v.forEach((v,c) => { if(v) b = c; }); if(b >= 0) start = b + 1; }
-  for(let c=start;c<COLS;c++) if(!row.c[c]) row.c[c] = {t:'H'};
-}
 function act(r,c){
   sel = {r,c};
   const row = P.rows[r];
@@ -387,7 +394,7 @@ function act(r,c){
   if(COILS.includes(tool)){
     const cur = row.coil && row.coil.t===tool ? row.coil : null;
     sel = {r, c:COLS};
-    devDialog(tool, cur, (d,p) => { row.coil = {t:tool, d}; if(p!=null) row.coil.p = p; autofill(r); commit(); });
+    devDialog(tool, cur, (d,p) => { row.coil = {t:tool, d}; if(p!=null) row.coil.p = p; commit(); });
     renderLadder(); return;
   }
 }
@@ -655,10 +662,10 @@ function genCode(){
     if(!hasCoil){ if(hasAny) warns.push(`回路${k+1}：コイルがないので何も動きません`); return; }
     const rr = [], ll = [];
     idxs.forEach((i,ii) => {
-      const row = rows[i], enc = [];
+      const row = rows[i], enc = [], [L,R] = rowSpan(i);
       for(let c=0;c<COLS;c++){
         const e = row.c[c];
-        if(!e) enc.push(null);
+        if(!e) enc.push(c>=L && c<R ? [3] : null);
         else if(e.t==='H') enc.push([3]);
         else { if(!e.d){ errs.push(`回路${k+1}：デバイスが決まっていない接点があります`); enc.push(null); continue; }
                used.add(e.d); enc.push([e.t==='NO'?1:2, e.d[0], +e.d.slice(1)]); }
