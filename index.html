@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ラダーでMicroPython2</title>
+<title>ラダーでMicroPython3</title>
 <style>
 :root{
   --bg:#f4f6fb; --panel:#fff; --ink:#1f2937; --sub:#6b7280; --line:#d7dce6;
@@ -46,6 +46,12 @@ main{flex:1;display:flex;min-height:0}
 #ladder .hit:hover{fill:rgba(37,99,235,.06)}
 #ladder .hit.sel{fill:rgba(37,99,235,.08);stroke:var(--accent);stroke-width:2;stroke-dasharray:5 3}
 #ladder .el{pointer-events:none}
+#ladder .hit.has{cursor:grab;touch-action:none}
+#ladder .hit.droptgt{fill:rgba(22,163,74,.14);stroke:var(--ok);stroke-width:2.5}
+#ladder .hit.dropng{fill:rgba(220,38,38,.10);stroke:var(--danger);stroke-width:2}
+#ladder .dragsrc{opacity:.25}
+#ladder .ghost{opacity:.85;pointer-events:none}
+body.dragging,body.dragging #ladder .hit{cursor:grabbing}
 #ladder line,#ladder path{stroke:var(--wire);stroke-width:2;fill:none;stroke-linecap:round}
 #ladder .bus{stroke-width:4}
 #ladder .vl{stroke-width:2}
@@ -194,7 +200,7 @@ const BOARDS = {
 };
 
 const TOOLS = [
-  {id:'select', label:'選択', hint:'マスをクリックで選択。ダブルクリックでデバイスを変更、Delete キーで消去。',
+  {id:'select', label:'選択', hint:'マスをクリックで選択。部品はドラッグで移動（Ctrl を押しながらでコピー）。ダブルクリックでデバイス変更、Delete で消去。',
    icon:'<rect x="18" y="4" width="20" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>'},
   {id:'NO', label:'A接点', hint:'線の上のマスをクリックして A接点（ONのときつながる）を置きます。',
    icon:'<line x1="2" y1="13" x2="22" y2="13"/><line x1="22" y1="3" x2="22" y2="23"/><line x1="34" y1="3" x2="34" y2="23"/><line x1="34" y1="13" x2="54" y2="13"/>'},
@@ -344,7 +350,8 @@ function renderLadder(){
   for(let r=0;r<n;r++) for(let c=0;c<=COLS;c++){
     const x = c<COLS ? LB+c*CW : LB+COLS*CW, w = c<COLS ? CW : COILW;
     const isSel = sel && sel.r===r && sel.c===c;
-    s += `<rect class="hit${isSel?' sel':''}" data-r="${r}" data-c="${c}" x="${x+1}" y="${TOP+r*CH+1}" width="${w-2}" height="${CH-2}" rx="6"/>`;
+    const has = c<COLS ? !!rows[r].c[c] : !!rows[r].coil;
+    s += `<rect class="hit${isSel?' sel':''}${has?' has':''}" data-r="${r}" data-c="${c}" x="${x+1}" y="${TOP+r*CH+1}" width="${w-2}" height="${CH-2}" rx="6"/>`;
   }
   s += `<line class="bus el" x1="${LB}" y1="${TOP}" x2="${LB}" y2="${TOP+n*CH}"/>`;
   s += `<line class="bus el" x1="${RB}" y1="${TOP}" x2="${RB}" y2="${TOP+n*CH}"/>`;
@@ -404,7 +411,7 @@ function editAt(r,c){
   const el = row.c[c];
   if(el && (el.t==='NO'||el.t==='NC')) devDialog(el.t, el, d => { el.d = d; commit(); });
 }
-svg.addEventListener('click', e => { const h = e.target.closest('[data-r]'); if(!h) return; act(+h.dataset.r, +h.dataset.c); });
+svg.addEventListener('click', e => { if(suppressClick){ suppressClick = false; return; } const h = e.target.closest('[data-r]'); if(!h) return; act(+h.dataset.r, +h.dataset.c); });
 svg.addEventListener('dblclick', e => { const h = e.target.closest('[data-r]'); if(!h) return; editAt(+h.dataset.r, +h.dataset.c); });
 document.addEventListener('keydown', e => {
   if(!$('dlg').hidden){ if(e.key==='Escape') closeDlg(); return; }
@@ -426,6 +433,78 @@ $('bDelRow').onclick = () => {
   const last = P.rows[P.rows.length-1]; last.v = last.v.map(()=>false);
   commit();
 };
+
+
+/* ===== ドラッグで移動（Ctrl / Alt を押しながらでコピー） ===== */
+let drag = null, suppressClick = false;
+function svgPt(x, y){ const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function cellAt(x, y){
+  const r = Math.floor((y - TOP) / CH);
+  if(r < 0 || r > P.rows.length) return null;
+  if(x < LB) return null;
+  if(x < LB + COLS*CW) return {r, c:Math.floor((x - LB) / CW)};
+  if(x <= RB + 10) return {r, c:COLS};
+  return null;
+}
+function dropOk(t){ return t && ((drag.c===COLS) === (t.c===COLS)); }
+function clearDropMarks(){ svg.querySelectorAll('.droptgt,.dropng').forEach(el => el.classList.remove('droptgt','dropng')); }
+svg.addEventListener('pointerdown', e => {
+  if(e.button !== 0 || !$('dlg').hidden) return;
+  const h = e.target.closest('[data-r]'); if(!h) return;
+  const r = +h.dataset.r, c = +h.dataset.c, row = P.rows[r];
+  const el = c===COLS ? row.coil : row.c[c];
+  if(!el) return;
+  e.preventDefault();
+  drag = {r, c, x0:e.clientX, y0:e.clientY, active:false};
+});
+window.addEventListener('pointermove', e => {
+  if(!drag) return;
+  if(!drag.active){
+    if(Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+    const g = document.getElementById(`e-${drag.r}-${drag.c}`);
+    if(!g){ drag = null; return; }
+    drag.active = true; drag.p0 = svgPt(drag.x0, drag.y0);
+    g.classList.add('dragsrc');
+    const gh = g.cloneNode(true); gh.removeAttribute('id'); gh.classList.remove('dragsrc'); gh.classList.add('ghost');
+    svg.appendChild(gh); drag.ghost = gh;
+    document.body.classList.add('dragging');
+  }
+  const p = svgPt(e.clientX, e.clientY);
+  drag.ghost.setAttribute('transform', `translate(${p.x - drag.p0.x},${p.y - drag.p0.y})`);
+  clearDropMarks();
+  const t = cellAt(p.x, p.y);
+  if(t && t.r < P.rows.length){
+    const rect = svg.querySelector(`rect.hit[data-r="${t.r}"][data-c="${t.c}"]`);
+    if(rect) rect.classList.add(dropOk(t) ? 'droptgt' : 'dropng');
+  }
+  const w = $('ladderWrap'), b = w.getBoundingClientRect();
+  if(e.clientY > b.bottom - 30) w.scrollTop += 12; else if(e.clientY < b.top + 30) w.scrollTop -= 12;
+});
+function endDrag(e, cancel){
+  const d = drag; drag = null;
+  document.body.classList.remove('dragging');
+  if(!d || !d.active) return;
+  suppressClick = true; setTimeout(() => { suppressClick = false; }, 400);
+  if(d.ghost) d.ghost.remove();
+  if(cancel){ renderLadder(); return; }
+  const p = svgPt(e.clientX, e.clientY), t = cellAt(p.x, p.y);
+  drag = d; const ok = dropOk(t); drag = null;
+  if(!t){ renderLadder(); return; }
+  if(!ok){ toast(d.c===COLS ? 'コイルは右端の列にだけ置けます' : '接点はコイルの列には置けません'); renderLadder(); return; }
+  if(t.r===d.r && t.c===d.c){ renderLadder(); return; }
+  const copy = e.ctrlKey || e.altKey || e.metaKey;
+  if(t.r === P.rows.length) P.rows.push(emptyRow());
+  const src = P.rows[d.r], dst = P.rows[t.r];
+  const clone = o => o ? JSON.parse(JSON.stringify(o)) : o;
+  if(d.c===COLS){ const a = src.coil, b = dst.coil; dst.coil = copy ? clone(a) : a; if(!copy) src.coil = b; }
+  else { const a = src.c[d.c], b = dst.c[t.c]; dst.c[t.c] = copy ? clone(a) : a; if(!copy) src.c[d.c] = b; }
+  sel = {r:t.r, c:t.c};
+  commit();
+  if(copy) toast('コピーしました');
+}
+window.addEventListener('pointerup', e => endDrag(e, false));
+window.addEventListener('pointercancel', e => endDrag(e, true));
+window.addEventListener('keydown', e => { if(e.key==='Escape' && drag && drag.active) endDrag(e, true); });
 
 /* ===== デバイス選択ダイアログ ===== */
 let dlgCleanup = null;
