@@ -1,0 +1,2778 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ミニPLCトレーナー</title>
+<style>
+:root{
+  --bg:#f4f6fb; --panel:#fff; --ink:#1f2937; --sub:#6b7280; --line:#d7dce6;
+  --accent:#2563eb; --accent2:#1d4ed8; --danger:#dc2626; --ok:#16a34a;
+  --wire:#374151; --on:#16a34a; --onbg:rgba(34,197,94,.22); --hdr:#0f2552;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+header{background:var(--hdr);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 14px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px;letter-spacing:.02em;white-space:nowrap}
+.brand span{color:#93c5fd;margin:0 2px}
+.tb{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sep{width:1px;height:26px;background:rgba(255,255,255,.25);margin:0 4px}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(.96)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:inherit;border-color:rgba(255,255,255,.35)}
+.btn.ghost.warm{border-color:#f59e0b;color:#fcd34d;font-weight:700}
+.btn.sm{font-size:12px;padding:4px 8px}
+header .btn:not(.primary):not(.danger):not(.ghost){background:#fff}
+.status{margin-left:auto;font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);white-space:nowrap}
+.status.on{background:#15803d}
+.status.busy{background:#b45309}
+.warn{background:#fef3c7;color:#92400e;padding:8px 14px;font-size:14px;border-bottom:1px solid #fcd34d}
+main{flex:1;display:flex;min-height:0}
+#palette[hidden]{display:none}
+#palette{width:104px;background:var(--panel);border-right:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid transparent;border-radius:10px;padding:6px 2px;background:#f3f5f9;cursor:pointer;font:inherit;font-size:12px;color:var(--ink)}
+.tool svg{width:56px;height:26px}
+.tool.on{border-color:var(--accent);background:#e8efff;color:var(--accent2);font-weight:700}
+.tool:hover{background:#e9edf5}
+.pgap{height:6px}
+#center{flex:1;display:flex;flex-direction:column;min-width:0}
+.rowtools{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hint{font-size:13px;color:var(--sub);margin-left:6px}
+.vsep{width:1px;height:20px;background:var(--line)}
+#ladder .rhit{fill:transparent;cursor:pointer}
+#ladder .rhit:hover{fill:rgba(37,99,235,.08)}
+#ladder .rhit.on{fill:rgba(37,99,235,.18)}
+#ladder .rband{fill:rgba(56,140,230,.16);stroke:none;pointer-events:none}
+#ladder .rbar{fill:#dc2626;stroke:none;pointer-events:none}
+#ladder .rno{pointer-events:none}
+#ladder #flow{pointer-events:none;opacity:.5}
+#ladder #flow line{stroke:#22c55e;stroke-width:8;stroke-linecap:round}
+#ladderWrap{flex:1;overflow:auto;padding:14px}
+#ladder{background:#fff;border:1px solid var(--line);border-radius:10px;display:block}
+#ladder .hit{fill:transparent;stroke:none;cursor:pointer}
+#ladder .hit:hover{fill:rgba(37,99,235,.06)}
+#ladder .hit.off{cursor:default}
+#ladder .hit.off:hover{fill:transparent}
+#ladder .hit.sel{fill:rgba(37,99,235,.08);stroke:var(--accent);stroke-width:2;stroke-dasharray:5 3}
+#ladder .el{pointer-events:none}
+#ladder .hit.has{cursor:grab;touch-action:none}
+#ladder .hit.droptgt{fill:rgba(22,163,74,.14);stroke:var(--ok);stroke-width:2.5}
+#ladder .hit.dropng{fill:rgba(220,38,38,.10);stroke:var(--danger);stroke-width:2}
+#ladder .dragsrc{opacity:.25}
+#ladder .ghost{opacity:.85;pointer-events:none}
+body.dragging,body.dragging #ladder .hit{cursor:grabbing}
+#ladder line,#ladder path{stroke:var(--wire);stroke-width:2;fill:none;stroke-linecap:round}
+#ladder .bus{stroke-width:4}
+#ladder .vl{stroke-width:2}
+#ladder .sepl{stroke:#e5e7eb;stroke-width:1;stroke-dasharray:4 4}
+#ladder text{font-family:inherit;text-anchor:middle;fill:var(--ink)}
+#ladder .rno{font-size:13px;fill:var(--sub);text-anchor:end;font-weight:700}
+#ladder .dl{font-size:13px;font-weight:700;font-family:ui-monospace,Consolas,monospace}
+#ladder .cm{font-size:11px;fill:#475569}
+#ladder .bx{fill:#fff;stroke:var(--wire);stroke-width:2}
+#ladder .bt{font-size:12px;font-weight:700;font-family:ui-monospace,Consolas,monospace}
+#ladder .lt{font-size:14px;font-weight:800}
+#ladder .val{font-size:12px;font-weight:700;fill:var(--on);text-anchor:end;font-family:ui-monospace,Consolas,monospace}
+#ladder .endt{font-size:13px;fill:var(--sub);text-anchor:start;font-weight:700}
+#ladder .mbg{fill:transparent}
+#ladder .fbt{font-size:12px;font-weight:800;font-family:ui-monospace,Consolas,monospace}
+#ladder .pin{font-size:11px;font-family:ui-monospace,Consolas,monospace;text-anchor:start;fill:#334155}
+#ladder .pin.r{text-anchor:end}
+#ladder tspan.cm{font-weight:400;font-family:inherit}
+#ladder .dsps{font-size:12px;font-family:ui-monospace,Consolas,monospace;text-anchor:start;font-weight:700;fill:#0e7490}
+#ladder .lit,#ladder .var{font-size:12px;font-family:ui-monospace,Consolas,monospace;text-anchor:end}
+#ladder .var{fill:#be185d;font-weight:700}
+#ladder .var.none{fill:#94a3b8}
+#ladder .fv{font-size:12px;font-family:ui-monospace,Consolas,monospace;text-anchor:start;fill:#94a3b8}
+#ladder .on .fv,#ladder .fv.live{fill:var(--on);font-weight:700}
+#ladder circle{stroke:var(--wire);stroke-width:2;fill:#fff}
+#ladder .on circle{stroke:var(--on);fill:#ecfdf5}
+#ladder .rl{font-size:11px;font-weight:700;text-anchor:start;fill:#b45309;font-family:ui-monospace,Consolas,monospace}
+#ladder .on .mbg{fill:var(--onbg)}
+#ladder .on line,#ladder .on path{stroke:var(--on)}
+#ladder .on .bx{stroke:var(--on);fill:#ecfdf5}
+#ladder .on .lt,#ladder .on .bt{fill:var(--on)}
+aside{width:380px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;font:inherit;font-size:14px;padding:10px 4px;border:none;background:none;cursor:pointer;color:var(--sub);border-bottom:3px solid transparent}
+.tabs button.on{color:var(--accent2);border-bottom-color:var(--accent);font-weight:700}
+.pane{flex:1;overflow:auto;padding:12px;display:none}
+.pane.on{display:block}
+.fld{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.fld label{font-size:13px;font-weight:700}
+select,input[type=text],input[type=number]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+h4{margin:14px 0 6px;font-size:14px}
+table.io{width:100%;border-collapse:collapse;font-size:13px}
+table.io th{font-size:12px;color:var(--sub);font-weight:600;text-align:left;padding:2px 4px}
+table.io td{padding:2px 3px;border-top:1px solid #eef0f4}
+table.io td:first-child{font-family:ui-monospace,Consolas,monospace;font-weight:700;width:34px}
+table.io input[type=text]{width:100%}
+table.io input.pin{width:52px}
+.note{font-size:12px;color:var(--sub);margin:4px 0 0;line-height:1.5}
+.tbox{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.6;margin-bottom:10px}
+table.io.ro td{padding:5px 4px}
+table.io tr.sub td{border-top:none;padding-top:0;font-size:12px;color:var(--sub)}
+table.io .pinc{color:var(--sub);font-family:ui-monospace,Consolas,monospace;font-size:12px;width:60px}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
+#log{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;line-height:1.45}
+#log .err{color:var(--danger);font-weight:700}
+#log .ok{color:var(--ok);font-weight:700}
+#log .info{color:var(--accent2)}
+#codeView{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre;background:#0b1020;color:#dbeafe;padding:10px;border-radius:8px;overflow:auto}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal[hidden]{display:none}
+.box{background:#fff;border-radius:14px;padding:18px;width:min(620px,94vw);max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.box h3{margin:0 0 10px;font-size:18px}
+.tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs2 button{font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#f8fafc;cursor:pointer}
+.tabs2 button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.chip{font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:2px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;position:relative}
+.chip b{font-family:ui-monospace,Consolas,monospace;font-size:16px}
+.chip span{font-size:12px;color:#475569;min-height:1.2em;text-align:center;word-break:break-all}
+.chip.sel{border-color:var(--accent);background:#e8efff}
+.chip.dup{border-color:#f59e0b;background:#fff7ed}
+.chip.dup.sel{border-color:#dc2626;background:#fef2f2}
+.dupw{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700}
+.chip.used::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#f59e0b}
+.preset{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700}
+.preset input{width:120px;font-size:16px}
+.preset[hidden],.btn[hidden]{display:none}
+.btn.stepb{font-size:18px;font-weight:800;width:40px;padding:4px 0;text-align:center}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.btns .btn.ghost{color:var(--ink);border-color:var(--line)}
+.btn.dgh{color:var(--danger);border-color:#fecaca;background:#fff}
+.kinds{display:flex;gap:8px;margin-bottom:12px}
+.kinds[hidden]{display:none}
+.edges{display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px}
+.edges[hidden]{display:none}
+.edges span{font-weight:700;margin-right:4px}
+.edges button{font:inherit;padding:6px 12px;border:2px solid var(--line);border-radius:999px;background:#fff;cursor:pointer}
+.edges button.on{border-color:var(--accent);background:#e8efff;color:var(--accent2);font-weight:700}
+.kinds button,.popt{font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:14px;color:var(--ink)}
+.kinds button svg,.popt svg{width:72px;height:32px}
+.kinds button.on{border-color:var(--accent);background:#e8efff;color:var(--accent2);font-weight:700}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.popt:hover{border-color:var(--accent);background:#f3f7ff}
+.popt:disabled{opacity:.4;cursor:not-allowed;background:#fff;border-color:var(--line)}
+.popt small{font-size:11px;color:var(--sub)}
+#clRefT input{width:56px}
+#clRefT td,#clRefT th{text-align:center}
+#clRefT td:first-child{text-align:left;font-family:inherit;width:auto}
+#ladder .insg{opacity:0;cursor:copy}
+#ladder .insg:hover,#ladder .insg.act{opacity:1}
+#ladder .insg rect{fill:transparent;stroke:none}
+#ladder .insg circle{fill:var(--accent);stroke:#fff;stroke-width:1.5}
+#ladder .insg text{fill:#fff;font-size:14px;font-weight:800;pointer-events:none}
+#ladder .insg.act circle{fill:var(--ok)}
+#oledWrap{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:inline-block}
+#oledWrap[hidden]{display:none}
+.otitle{font-weight:700;font-size:14px;margin-bottom:6px}
+.oledc{image-rendering:pixelated;background:#000;border-radius:4px;border:6px solid #1e293b;width:256px;height:128px}
+.oledc.big{width:384px;height:192px}
+.xg{display:grid;grid-template-columns:100px 1fr;gap:10px;align-items:center;font-size:14px}
+.xg label{font-weight:700}
+.xerr{color:var(--danger);font-size:12px;min-height:1em}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;max-width:90vw}
+#toast.show{opacity:.95}
+@media (max-width:1100px){aside{width:320px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ミニ<span>PLC</span>トレーナー</div>
+  <div class="tb">
+    <button id="bConn" class="btn">接続</button>
+    <button id="bRun" class="btn primary" title="ボードに保存せず、いまのラダーをすぐ実行します">▶ 実行</button>
+    <button id="bStop" class="btn danger">■ 停止</button>
+    <span class="sep"></span>
+    <button id="bNew" class="btn ghost">新規</button>
+    <button id="bSample" class="btn ghost">サンプル</button>
+    <button id="bOpen" class="btn ghost">開く</button>
+    <button id="bSave" class="btn ghost">保存</button>
+    <button id="bPng" class="btn ghost" title="ラダー図を PNG 画像で保存します">画像で保存</button>
+    <span class="sep"></span>
+    <button id="bWrite" class="btn ghost warm" title="main.py としてボードに保存します。電源を入れ直してもこのラダーで動きます">main.py に書き込み</button>
+    <input type="file" id="fOpen" accept=".json,application/json" hidden>
+  </div>
+  <div id="status" class="status">未接続</div>
+</header>
+<div id="warn" class="warn" hidden>このブラウザは Web Serial API に対応していません。パソコンの Chrome または Edge で開いてください。</div>
+<main>
+  <nav id="palette" hidden></nav>
+  <section id="center">
+    <div class="rowtools">
+      <button id="bAddRow" class="btn sm" title="選んだ回路の下に空の回路を入れます（選んでいなければ最後に追加）">下に回路を追加</button>
+      <button id="bInsRow" class="btn sm" title="選んだ回路の上に空の回路を入れます">上に回路を挿入</button>
+      <button id="bDelRow" class="btn sm" title="Delete キー">削除</button>
+      <span class="vsep"></span>
+      <button id="bCopyR" class="btn sm" title="Ctrl+C">コピー</button>
+      <button id="bCutR" class="btn sm" title="Ctrl+X">切り取り</button>
+      <button id="bPasteR" class="btn sm" title="Ctrl+V：選んだ回路の下に貼り付け">貼り付け</button>
+      <span class="vsep"></span>
+      <button id="bUpR" class="btn sm" title="回路を上へ">↑</button>
+      <button id="bDownR" class="btn sm" title="回路を下へ">↓</button>
+      <span class="vsep"></span>
+      <button id="bUndo" class="btn sm" title="Ctrl+Z">元に戻す</button>
+      <button id="bRedo" class="btn sm" title="Ctrl+Y / Ctrl+Shift+Z">やり直し</button>
+      <span id="hint" class="hint"></span>
+    </div>
+    <div id="ladderWrap"><svg id="ladder" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="oledWrap" hidden><div class="otitle">OLED 表示器</div><canvas id="oled" width="128" height="64" class="oledc big"></canvas><div id="oledNote" class="note"></div></div>
+    </div>
+  </section>
+  <aside>
+    <div class="tabs" id="sideTabs">
+      <button data-tab="log" class="on">コンソール</button>
+      <button data-tab="code">コード</button>
+      <button data-tab="dev">デバイス</button>
+    </div>
+    <div class="pane" id="pane-dev"></div>
+    <div class="pane on" id="pane-log">
+      <div class="fld"><button id="bClr" class="btn sm">クリア</button><span class="note" style="margin:0">ボードからの出力が表示されます</span></div>
+      <pre id="log"></pre>
+    </div>
+    <div class="pane" id="pane-code">
+      <div class="fld"><button id="bCopy" class="btn sm">コピー</button><span class="note" style="margin:0">この内容が main.py として書き込まれます</span></div>
+      <pre id="codeView"></pre>
+    </div>
+  </aside>
+</main>
+
+<div id="dlg" class="modal" hidden>
+  <div class="box">
+    <h3 id="dTitle"></h3>
+    <div id="dKinds" class="kinds" hidden></div>
+    <div id="dEdge" class="edges" hidden><span>微分</span><button data-ed="">なし</button><button data-ed="U">↑ 立上り</button><button data-ed="D">↓ 立下り</button></div>
+    <div id="dTabs" class="tabs2"></div>
+    <div id="dChips" class="chips"></div>
+    <div id="dDup" class="dupw" hidden></div>
+    <div id="dNameRow" class="preset" hidden><label for="dName" id="dNameL">名前</label><input id="dName" type="text" maxlength="20" placeholder="例：自己保持（なくてもかまいません）" style="flex:1;min-width:180px"></div>
+    <div id="dPreset" class="preset" hidden><label id="dPl" for="dPv"></label><button id="dMinus" class="btn stepb" type="button">−</button><input id="dPv" type="number"><button id="dPlus" class="btn stepb" type="button">＋</button><span id="dUnit" class="note" style="margin:0"></span></div>
+    <div id="dTyp" class="preset" hidden><label for="dTy">種類</label><select id="dTy"><option value="TON"></option><option value="TOF"></option><option value="TP"></option></select></div>
+    <div id="dOutW" class="preset" hidden><label for="dOv" id="dOl">出力先</label><select id="dOv"></select></div>
+    <div id="dRes" class="preset" hidden><label for="dRv" id="dRl">リセットに使う接点</label><select id="dRv"></select></div>
+    <div class="btns"><button id="dDel" class="btn dgh" hidden>削除</button><button id="dPar" class="btn ghost" hidden>下に並列で追加</button><span style="flex:1"></span><button id="dCancel" class="btn ghost">やめる</button><button id="dOk" class="btn primary">決定</button></div>
+  </div>
+</div>
+<div id="dspDlg" class="modal" hidden>
+  <div class="box">
+    <h3 id="xTitle">表示</h3>
+    <div class="xg">
+      <label>文字</label><div><input id="xText" type="text" maxlength="40" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:16px"><div id="xErr" class="xerr"></div></div>
+      <label>値を入れる</label><div><select id="xIns"></select><span class="note" style="margin-left:6px">{C0:3} で3けた右よせ</span></div>
+      <label>行</label><div><select id="xRow"><option value="1">1行目（上から 0 ドット）</option><option value="2">2行目（上から 8 ドット）</option><option value="3">3行目（上から 16 ドット）</option><option value="4">4行目（上から 24 ドット）</option><option value="5">5行目（上から 32 ドット）</option><option value="6">6行目（上から 40 ドット）</option><option value="7">7行目（上から 48 ドット）</option><option value="8">8行目（上から 56 ドット）</option></select></div>
+      <label>大きさ</label><div><select id="xSize"><option value="1">小（8ドット・16文字）</option><option value="2">中（16ドット・8文字）</option><option value="3">大（24ドット・5文字）</option><option value="4">特大（32ドット・4文字）</option></select></div>
+      <label>そろえ</label><div><select id="xAl"><option value="0">左</option><option value="1">中央</option><option value="2">右</option></select></div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:12px;align-items:flex-start"><canvas id="xPrev" width="128" height="64" class="oledc"></canvas><div id="xInfo" class="note"></div></div>
+    <div class="btns"><button id="xDel" class="btn dgh" hidden>削除</button><span style="flex:1"></span><button id="xCancel" class="btn ghost">やめる</button><button id="xOk" class="btn primary">決定</button></div>
+  </div>
+</div>
+<div id="dspbDlg" class="modal" hidden>
+  <div class="box">
+    <h3 id="bTitle">表示ブロック（OLED）</h3>
+    <div class="xg">
+      <label>前の文字</label><div><input id="bPre" type="text" maxlength="16" style="width:160px;font-family:ui-monospace,Consolas,monospace;font-size:16px"> <span class="note">例：CNT:</span></div>
+      <label>Val（変数）</label><div><select id="bVar"></select> <span class="note">タイマーの ET やカウンタの CV を入れた変数</span></div>
+      <label>後の文字</label><div><input id="bSuf" type="text" maxlength="16" style="width:160px;font-family:ui-monospace,Consolas,monospace;font-size:16px"> <span class="note">例：s</span></div>
+      <label>けた数</label><div><select id="bW"><option value="0">そのまま</option><option value="2">2けた</option><option value="3">3けた</option><option value="4">4けた</option><option value="5">5けた</option></select> <label style="font-weight:400"><input id="bZ" type="checkbox"> 0でうめる（007）</label></div>
+      <label>行</label><div><select id="bRow"><option value="1">1行目（上から 0 ドット）</option><option value="2">2行目（上から 8 ドット）</option><option value="3">3行目（上から 16 ドット）</option><option value="4">4行目（上から 24 ドット）</option><option value="5">5行目（上から 32 ドット）</option><option value="6">6行目（上から 40 ドット）</option><option value="7">7行目（上から 48 ドット）</option><option value="8">8行目（上から 56 ドット）</option></select></div>
+      <label>大きさ</label><div><select id="bSize"><option value="1">小（8ドット・16文字）</option><option value="2">中（16ドット・8文字）</option><option value="3">大（24ドット・5文字）</option><option value="4">特大（32ドット・4文字）</option></select></div>
+      <label>そろえ</label><div><select id="bAl"><option value="0">左</option><option value="1">中央</option><option value="2">右</option></select></div>
+    </div>
+    <div id="bErr" class="xerr" style="margin-top:6px"></div>
+    <div style="margin-top:8px;display:flex;gap:12px;align-items:flex-start"><canvas id="bPrev" width="128" height="64" class="oledc"></canvas><div id="bInfo" class="note"></div></div>
+    <div class="btns"><button id="bDelB" class="btn dgh" hidden>削除</button><span style="flex:1"></span><button id="bCancel" class="btn ghost">やめる</button><button id="bOk" class="btn primary">決定</button></div>
+  </div>
+</div>
+<div id="prxDlg" class="modal" hidden>
+  <div class="box">
+    <h3 id="pxTitle">近接センサ（APDS-9960）</h3>
+    <div class="xg">
+      <label>Val → 変数</label><div><select id="pxVar"></select> <span class="note">近さの値（0〜255）を入れる変数</span></div>
+      <label>しきい値 TH</label><div><button id="pxMinus" class="btn stepb" type="button">−</button> <input id="pxTh" type="number" min="0" max="255" step="10" style="width:80px;font-size:16px"> <button id="pxPlus" class="btn stepb" type="button">＋</button> <span class="note">Val がこの値以上で Q が ON</span></div>
+      <label>感度</label><div><select id="pxGain"><option value="0">1倍</option><option value="1">2倍</option><option value="2">4倍</option><option value="3">8倍</option></select> <span class="note">反応が弱いときは上げる</span></div>
+    </div>
+    <p class="note" style="margin-top:10px">値は「距離」そのものではなく、はね返ってきた赤外線の強さです。<b>近いほど大きく</b>（最大 255）、何もないと 0 に近くなります。<br>OLED と同じ I2C（SDA・SCL）につなぎます（アドレス 0x39）。</p>
+    <div class="btns"><button id="pxDel" class="btn dgh" hidden>削除</button><span style="flex:1"></span><button id="pxCancel" class="btn ghost">やめる</button><button id="pxOk" class="btn primary">決定</button></div>
+  </div>
+</div>
+<div id="colDlg" class="modal" hidden>
+  <div class="box">
+    <h3 id="clTitle">色センサ（APDS-9960）</h3>
+    <div class="xg">
+      <label style="color:#dc2626">R（赤）→</label><div><select id="clR"></select></div>
+      <label style="color:#16a34a">G（緑）→</label><div><select id="clG"></select></div>
+      <label style="color:#2563eb">B（青）→</label><div><select id="clB"></select></div>
+      <label>明るさ TH</label><div><button id="clMinus" class="btn stepb" type="button">−</button> <input id="clTh" type="number" min="0" step="10" style="width:90px;font-size:16px"> <button id="clPlus" class="btn stepb" type="button">＋</button> <span class="note">全体の明るさ（C）がこれより小さいと、どれも OFF</span></div>
+      <label>値 → 変数</label><div><select id="clDv"></select> <span class="note">明るさ・赤・緑・青の生の値を4つ続けて入れる</span></div>
+    </div>
+    <div id="clTeach">
+    <h4 style="margin:14px 0 4px">見本の値（ティーチング）</h4>
+    <div id="clRefBox"><table class="io" id="clRefT"></table></div>
+    <div id="clRefRO" class="note" hidden></div>
+    <div id="clLive" class="note" style="margin-top:4px"></div>
+    <p class="note" style="margin-top:10px">見本を2つ以上入れると、<b>いちばん近い見本の色</b>の出力が ON になります（色の割合で比べるので、明るさが少し変わっても大丈夫です）。「なし（背景）」に何も置かないときの値を入れておくと、背景のときはどれも OFF になります。<br>見本は<b>ボード全体の設定</b>で、先生の config.json に書き出されます（config.json があると学生は変更できません）。<br>見本が空のときは、赤・緑・青のうち<b>いちばん強い色の出力が1つだけ ON</b> になります。センサー自体はライトを持たないので、部屋の明かりで色を見ます。物を 1〜3cm ほどに近づけると安定します。<br>判定がずれるときは「値 → 変数」で生の値を表示して確かめてください。</p>
+    </div>
+    <div class="btns"><button id="clDel" class="btn dgh" hidden>削除</button><span style="flex:1"></span><button id="clCancel" class="btn ghost">やめる</button><button id="clOk" class="btn primary">決定</button></div>
+  </div>
+</div>
+<div id="pick" class="modal" hidden>
+  <div class="box">
+    <h3 id="pTitle">部品をえらぶ</h3>
+    <div id="pOpts" class="pgrid"></div>
+    <div class="btns"><button id="pCancel" class="btn ghost">やめる</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ===== 定数 ===== */
+const COLS = 8, CW = 92, CH = 78, LB = 52, COILW = 150, TOP = 10;
+const RB = LB + COLS * CW + COILW;
+const COUNT = {X:8, Y:8, M:32, T:8, C:8, D:16};
+const TN = {X:'入力 X', Y:'出力 Y', M:'補助リレー M', T:'タイマー T', C:'カウンタ C', D:'数値の変数 D'};
+const ALLOWED = {NO:['X','Y','M'], NC:['X','Y','M'], OUT:['Y','M'], SET:['Y','M'], RST:['Y','M','T','C'], TON:['T'], CTU:['C'], TIM:['T'], CNT:['C']};
+const KIND_NAME = {COL:'色センサ', PRX:'近接センサ', DSPB:'表示', NO:'A接点', NC:'B接点', OUT:'コイル', SET:'セット', RST:'リセット', TON:'タイマー', CTU:'カウンタ', TIM:'タイマー', CNT:'カウンタ'};
+const FBK = ['TON','TOF','TP','CTU','DSPB','PRX','COL'];
+const passFB = t => t==='DSPB' || t==='COL';   // ENO = EN のブロック
+const TIMER_DESC = {TON:'TON オンディレー（設定時間たつと ON）', TOF:'TOF オフディレー（切れてから設定時間後に OFF）', TP:'TP パルス（設定時間だけ ON）'};
+const COILS = ['OUT','SET','RST','TON','CTU'];
+const STORE_KEY = 'ladder-mpy-v1';
+
+/* ボードの初期設定: X=[ピン, プル(up/down/none), 反転, 名前], Y=[ピン, 名前] */
+const BOARDS = {
+  makerpi: {name:'Maker Pi RP2040',
+    X:[['20','up',1,'ボタン1'],['21','up',1,'ボタン2'],['2','up',1,''],['3','up',1,''],['','up',1,''],['','up',1,''],['16','up',1,''],['17','up',1,'']],
+    Y:[['0',''],['1',''],['8','モーター1 A'],['9','モーター1 B'],['10','モーター2 A'],['11','モーター2 B'],['6',''],['7','']],
+    D:{sda:'4', scl:'5'}},
+  pico: {name:'Raspberry Pi Pico',
+    X:[['2','up',1,''],['3','up',1,''],['4','up',1,''],['5','up',1,''],['6','up',1,''],['7','up',1,''],['8','up',1,''],['9','up',1,'']],
+    Y:[['10',''],['11',''],['12',''],['13',''],['14',''],['15',''],['16',''],['25','本体LED']],
+    D:{sda:'20', scl:'21'}},
+  esp32: {name:'ESP32（ESPr Developer 32 など）',
+    X:[['4','up',1,''],['13','up',1,''],['14','up',1,''],['16','up',1,''],['17','up',1,''],['34','none',0,''],['35','none',0,''],['39','none',0,'']],
+    Y:[['18',''],['19',''],['23',''],['25',''],['26',''],['27',''],['',''],['','']],
+    D:{sda:'21', scl:'22'}}
+};
+
+const TOOLS = [
+  {id:'select', label:'選択', hint:'左端（回路番号）をクリックで回路を選択（Shift で複数）。マスをクリックで選択。部品はドラッグで移動。部品の上に落とすと並列（Ctrl でコピー、Shift で入れ替え）。ダブルクリックでデバイス変更、Delete で消去。',
+   icon:'<rect x="18" y="4" width="20" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>'},
+  {id:'NO', label:'A接点', hint:'線の上のマスをクリックして A接点（ONのときつながる）を置きます。',
+   icon:'<line x1="2" y1="13" x2="22" y2="13"/><line x1="22" y1="3" x2="22" y2="23"/><line x1="34" y1="3" x2="34" y2="23"/><line x1="34" y1="13" x2="54" y2="13"/>'},
+  {id:'NC', label:'B接点', hint:'線の上のマスをクリックして B接点（ONのとき切れる）を置きます。',
+   icon:'<line x1="2" y1="13" x2="22" y2="13"/><line x1="22" y1="3" x2="22" y2="23"/><line x1="34" y1="3" x2="34" y2="23"/><line x1="34" y1="13" x2="54" y2="13"/><line x1="18" y1="22" x2="38" y2="4"/>'},
+  {id:'V', label:'縦線', hint:'クリックしたマスの右側から下の行へ縦線を引いて、並列（OR）回路を作ります。もう一度クリックで消えます。',
+   icon:'<line x1="10" y1="6" x2="40" y2="6"/><line x1="40" y1="6" x2="40" y2="22"/><line x1="10" y1="22" x2="40" y2="22"/>'},
+  {id:'gap'},
+  {id:'OUT', label:'コイル', hint:'クリックした行の右端にコイルを置きます。',
+   icon:'<line x1="2" y1="13" x2="18" y2="13"/><circle cx="28" cy="13" r="10"/><line x1="38" y1="13" x2="54" y2="13"/>'},
+  {id:'TIM', label:'タイマー', hint:'線の上のマスをクリックしてタイマー（TON / TOF / TP）を置きます（マス3つ分）。出力 Q は右へつながります。T0 などの接点でも使えます。',
+   icon:'<line x1="2" y1="13" x2="10" y2="13"/><rect x="10" y="2" width="36" height="22" rx="2" fill="none"/><text x="28" y="17" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">TON</text><line x1="46" y1="13" x2="54" y2="13"/>'},
+  {id:'CNT', label:'カウンタ', hint:'線の上のマスをクリックしてカウンタ（CTU）を置きます（マス3つ分）。Reset に使う変数と PV をダイアログで決めます。',
+   icon:'<line x1="2" y1="9" x2="10" y2="9"/><line x1="2" y1="19" x2="10" y2="19"/><rect x="10" y="2" width="36" height="22" rx="2" fill="none"/><text x="28" y="17" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">CTU</text><line x1="46" y1="9" x2="54" y2="9"/>'},
+  {id:'PRX', label:'近接', hint:'', icon:'<line x1="2" y1="13" x2="8" y2="13"/><rect x="8" y="2" width="40" height="22" rx="2" fill="none"/><text x="28" y="17" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">PRX</text><line x1="48" y1="13" x2="54" y2="13"/>'},
+  {id:'COL', label:'色', hint:'', icon:'<line x1="2" y1="13" x2="8" y2="13"/><rect x="8" y="2" width="40" height="22" rx="2" fill="none"/><text x="28" y="17" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">RGB</text><line x1="48" y1="13" x2="54" y2="13"/>'},
+  {id:'DSP', label:'表示', hint:'', icon:'<line x1="2" y1="13" x2="8" y2="13"/><rect x="8" y="2" width="40" height="22" rx="2" fill="none"/><text x="28" y="17" font-size="10" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">ABC</text><line x1="48" y1="13" x2="54" y2="13"/>'},
+  {id:'gap'},
+  {id:'erase', label:'消す', hint:'クリックしたマスの部品を消して線に戻します（縦線は「縦線」でもう一度クリック）。',
+   icon:'<path d="M14 20 L28 6 L40 18 L32 24 L20 24 Z" fill="none"/><line x1="20" y1="24" x2="48" y2="24"/>'}
+];
+
+/* ===== 状態 ===== */
+let P = null;              // プロジェクト
+let tool = 'NO';
+let sel = null;            // {r,c}
+const lastDev = {};
+const $ = id => document.getElementById(id);
+const svg = $('ladder');
+
+function emptyRow(){ return {c:Array(COLS).fill(null), coil:null, v:Array(COLS).fill(false)}; }
+const isFB = e => !!e && FBK.includes(e.t);
+const fmtNum = v => (v===undefined || v===null || v==='') ? '0' : (typeof v === 'string' ? v : (Number.isInteger(+v) ? String(+v) : (+v).toFixed(1)));
+/* ブロックの Q（モニター用）：近接センサは値としきい値から、ほかはビット */
+function fbQ(f){
+  if(f.t==='PRX') return !!f.ov && Number((MON.dv||[])[+f.ov.slice(1)]) >= (Number(f.th)||0);
+  return bit(f.d);
+}
+function yMode(io){ return io.mode || (io.duty ? 'pwm' : ''); }
+function bitOptions(sel){
+  let o = '<option value="">なし</option>';
+  for(const k of ['M','Y']) for(let i=0;i<COUNT[k];i++){ const d = k+i; o += `<option value="${d}"${d===sel?' selected':''}>${d}${P.cm[d] ? '　' + esc(P.cm[d]) : ''}</option>`; }
+  return o;
+}
+function dvOptions(sel){
+  let o = '<option value="">なし</option>';
+  for(let i=0;i<COUNT.D;i++){ const d = 'D'+i; o += `<option value="${d}"${d===sel?' selected':''}>${d}${P.cm[d] ? '　' + esc(P.cm[d]) : ''}</option>`; }
+  return o;
+}
+function ctuCol(row){ return row.c.findIndex(e => e && e.t==='CTU'); }
+const FBW = 3;   // タイマー・カウンタのブロックはマス3つ分
+function isResetRow(r){ return false; }
+function linkedDown(i){ return P.rows[i].v.some(Boolean); }
+function isMain(r){ return r===0 || !linkedDown(r-1); }
+/* ブロックに隠れているマス：ブロックの先頭の列を返す。カウンタのリセット行で使えないマスは -2。普通のマスは -1 */
+function covered(r, c){
+  const row = P.rows[r];
+  for(let k=1;k<FBW;k++) if(c-k >= 0 && c < COLS && isFB(row.c[c-k])) return c-k;
+  if(isResetRow(r) && c >= ctuCol(P.rows[r-1])) return -2;
+  return -1;
+}
+function fmtPT(p){ const ms = Math.round((Number(p)||0)*1000); return ms < 1000 ? `T#${ms}ms` : `T#${+(ms/1000).toFixed(3)}s`; }
+/* 各マスに線が通っているか。主線（回路の1行目）は常に全部。
+   並列の行は、縦線（と左の母線）で区切った区間のうち、部品がある区間だけ線が通る */
+function wired(r){
+  const rows = P.rows, row = rows[r], n = rows.length, w = Array(COLS).fill(false);
+  if(isResetRow(r)){ const cc = ctuCol(rows[r-1]); if(row.c.slice(0,cc).some(Boolean)) for(let c=0;c<cc;c++) w[c] = true; return w; }
+  if(isMain(r)) return w.fill(true);
+  const A = new Set([0]);
+  rows[r-1].v.forEach((v,c) => { if(v) A.add(c+1); });
+  if(r < n-1) row.v.forEach((v,c) => { if(v) A.add(c+1); });
+  const pts = [...A].sort((a,b) => a-b); if(pts[pts.length-1] !== COLS) pts.push(COLS);
+  for(let k=0;k<pts.length-1;k++){
+    const a = pts[k], b = pts[k+1]; let has = false;
+    for(let c=a;c<b;c++) if(row.c[c]) has = true;
+    if(has) for(let c=a;c<b;c++) w[c] = true;
+  }
+  return w;
+}
+/* 部品を置ける場所か。並列の行（主線以外）では、左右がどちらも縦線（または左の母線）につながっている区間だけ。
+   並列の終わりより右の「横線のないところ」には置けない */
+function placeable(r, c){
+  const rows = P.rows, n = rows.length;
+  if(r >= n || isMain(r) || isResetRow(r)) return true;
+  const row = rows[r];
+  if(c===COLS) return !!row.coil || !!rows[r-1].v[COLS-1] || (r < n-1 && !!row.v[COLS-1]);
+  const A = new Set([0]);
+  rows[r-1].v.forEach((v,k) => { if(v) A.add(k+1); });
+  if(r < n-1) row.v.forEach((v,k) => { if(v) A.add(k+1); });
+  const pts = [...A].sort((a,b) => a-b);
+  return pts.some(b => b > c);     // c より右に、つなぎ目（縦線）がある
+}
+const NOPLACE = '配線のないところには置けません';
+/* ===== 先生の設定ファイル（config.json） =====
+   同じフォルダの config.json（または ?config=ファイル名）があれば、ボード・ピン・名前をそこから読み込み、
+   デバイスタブは見るだけ（変更不可）になる。?teacher を付けて開くと編集でき、config.json を書き出せる。 */
+const QS = new URLSearchParams(location.search);
+const TEACHER = QS.has('teacher');
+const CFG_NAME = QS.get('config') || 'config.json';
+let CFG = null;
+const locked = () => (!!CFG || !!CFG_ERR) && !TEACHER;
+let CFG_ERR = '';   // config.json はあるが読めなかったときの理由
+async function loadConfig(){
+  if(location.protocol === 'file:') return;
+  let r;
+  try{ r = await fetch(CFG_NAME + (CFG_NAME.includes('?') ? '&' : '?') + 't=' + Date.now(), {cache:'no-store'}); }
+  catch(e){ return; }
+  if(r.status === 404 || r.status === 403) return;          // ファイルなし → 誰でも編集できる
+  if(!r.ok){ CFG_ERR = `${CFG_NAME} を取得できません（HTTP ${r.status}）`; return; }
+  let text = await r.text();
+  // 手で編集したときによくある書き間違いを直してから読む（先頭のBOM・最後の余計なカンマ・全角の引用符）
+  text = text.replace(/^\uFEFF/, '').replace(/[\u201C\u201D]/g, '"').replace(/,\s*([}\]])/g, '$1');
+  let c;
+  try{ c = JSON.parse(text); }
+  catch(e){
+    if(/^\s*</.test(text)) return;                            // サーバーが HTML を返した（ファイルなし扱い）
+    CFG_ERR = `${CFG_NAME} の書き方に誤りがあります：${e.message}`; return;
+  }
+  if(!(c && c.io && Array.isArray(c.io.X) && Array.isArray(c.io.Y))){ CFG_ERR = `${CFG_NAME} に "io" の "X" と "Y" が見つかりません`; return; }
+  CFG = c;
+}
+function colRefN(){ return Object.values(P.io.col || {}).filter(v => Array.isArray(v) && v.length===3).length; }
+/* 以前の版で色センサブロックごとに持っていた見本を、ボード全体の設定（io.col）へ移す */
+function migrateColRef(p){
+  if(p.io.col) return;
+  for(const r of p.rows||[]) for(const c of r.c||[]) if(c && c.t==='COL' && c.ref && Object.keys(c.ref).length){ p.io.col = c.ref; return; }
+}
+function applyConfig(p){
+  if(!CFG) return p;
+  p.board = CFG.board || p.board;
+  p.io = JSON.parse(JSON.stringify(CFG.io));
+  // 補助リレー M の名前は学生がつける（config.json の分は使わず、手元の名前を残す）
+  const mine = {}; for(const [k,v] of Object.entries(p.cm || {})) if(/^M\d+$/.test(k)) mine[k] = v;
+  const base = {}; for(const [k,v] of Object.entries(CFG.cm || {})) if(!/^M\d+$/.test(k)) base[k] = v;
+  p.cm = Object.assign(base, mine);
+  for(const k of ['X','Y']) for(let i=0;i<COUNT[k];i++) if(!p.io[k][i]) p.io[k][i] = k==='X' ? {pin:'',pull:'up',inv:true} : {pin:''};
+  if(!p.io.D){ const B = BOARDS[p.board] || BOARDS.makerpi; p.io.D = {sda:B.D.sda, scl:B.D.scl, addr:'3C', rot:true}; }
+  return p;
+}
+function exportConfig(){
+  const cm = {}; for(const [k,v] of Object.entries(P.cm)) if(v && !/^M\d+$/.test(k)) cm[k] = v;   // M の名前は書き出さない
+  const c = {about:'ミニPLCトレーナー のデバイス設定（先生用）', board:P.board, io:P.io, cm};
+  const blob = new Blob([JSON.stringify(c, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'config.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function newProject(board, withSample){
+  const p = {ver:1, board, rows:[], io:{X:[],Y:[]}, cm:{}};
+  P = p; applyBoard(board);
+  if(withSample){
+    const r0 = emptyRow(); r0.c[0] = {t:'NO', d:'X0'}; r0.coil = {t:'OUT', d:'Y0'};
+    p.rows = [r0];
+    p.cm.Y0 = p.cm.Y0 || 'ランプ';
+  } else {
+    p.rows = [emptyRow()];
+  }
+  return applyConfig(p);
+}
+function applyBoard(b){
+  const B = BOARDS[b] || BOARDS.makerpi;
+  P.board = b;
+  P.io.X = B.X.map(([pin,pull,inv]) => ({pin, pull, inv:!!inv}));
+  P.io.Y = B.Y.map(([pin]) => ({pin}));
+  P.io.D = {sda:B.D.sda, scl:B.D.scl, addr:'3C', rot:true};
+  B.X.forEach((x,i) => { P.cm['X'+i] = x[3]; });
+  B.Y.forEach((y,i) => { P.cm['Y'+i] = y[1]; });
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(P)); }catch(e){} }
+function load(){
+  try{ const s = localStorage.getItem(STORE_KEY); if(s){ const p = JSON.parse(s); if(p && p.rows && p.io) return normalize(p); } }catch(e){}
+  return null;
+}
+function normalize(p){
+  p.cm = p.cm || {};
+  p.rows = (p.rows||[]).map(r => ({c:(r.c||[]).concat(Array(COLS).fill(null)).slice(0,COLS), coil:r.coil||null, v:(r.v||[]).concat(Array(COLS).fill(false)).slice(0,COLS)}));
+  if(!p.rows.length) p.rows = [emptyRow()];
+  for(const k of ['X','Y']){ p.io[k] = p.io[k] || []; for(let i=0;i<COUNT[k];i++) if(!p.io[k][i]) p.io[k][i] = k==='X'?{pin:'',pull:'up',inv:true}:{pin:''}; }
+  if(!p.io.D){ const B = BOARDS[p.board] || BOARDS.makerpi; p.io.D = {sda:B.D.sda, scl:B.D.scl, addr:'3C', rot:true}; }
+  return p;
+}
+
+/* ===== ユーティリティ ===== */
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = (s,n=8) => { s = String(s||''); return s.length > n ? s.slice(0,n-1)+'…' : s; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let toastT = null;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'), 2600); }
+/* タイマー・カウンタとして（ブロックやコイルで）すでに使われている番号。except の部品は数えない */
+function fbDefs(except){
+  const m = {};
+  const add = (e, r) => { if(e && e !== except && e.d && ['TON','TOF','TP','CTU'].includes(e.t)) (m[e.d] = m[e.d] || []).push(r); };
+  P.rows.forEach((r, i) => { r.c.forEach(e => add(e, i)); add(r.coil, i); });
+  return m;
+}
+function rungNo(ri){ return rungs().findIndex(([st,en]) => ri >= st && ri <= en) + 1; }
+function usedDevices(){ const s=new Set(); for(const r of P.rows){ r.c.forEach(e=>{ if(e&&e.d) s.add(e.d); }); if(r.coil&&r.coil.d) s.add(r.coil.d); } return s; }
+function fmtPreset(co){ return co.t==='TON' ? (Number(co.p)||0).toFixed(1)+'秒' : (Math.round(co.p)||0)+'回'; }
+
+const iconOf = id => { const t = TOOLS.find(x => x.id===id); return t ? `<svg viewBox="0 0 56 26" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">${t.icon}</svg>` : ''; };
+/* ===== パレット ===== */
+function renderPalette(){
+  $('palette').innerHTML = TOOLS.map(t => t.id==='gap' ? '<div class="pgap"></div>' :
+    `<button class="tool${t.id===tool?' on':''}" data-tool="${t.id}" title="${esc(t.hint)}"><svg viewBox="0 0 56 26" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">${t.icon}</svg>${t.label}</button>`).join('');
+  $('hint').textContent = '線をクリック：部品を追加　部品をクリック：変更・削除・並列　つなぎ目の＋：割り込み　ドラッグ：移動（部品の上で並列、＋の上で割り込み）';
+}
+$('palette').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if(!b) return; tool = b.dataset.tool; renderPalette(); });
+
+/* ===== ラダー描画 ===== */
+let ROWY = [];
+function rowH(r){ const row = P.rows[r]; if(!row) return CH; if(row.c.some(e => e && e.t==='COL')) return CH + 46; return ctuCol(row) >= 0 ? CH + 26 : CH; }
+function layout(){ ROWY = []; let y = TOP; for(let r=0;r<P.rows.length;r++){ ROWY.push(y); y += rowH(r); } ROWY.push(y); }
+const rowTop = r => ROWY[r] !== undefined ? ROWY[r] : TOP + r*CH;
+const ycOf = r => rowTop(r) + 42;
+function drawContact(r,c,el){
+  const x = LB + c*CW, y = ycOf(r), xc = x + CW/2;
+  if(el.t==='H') return `<g class="el" id="e-${r}-${c}"><line x1="${x}" y1="${y}" x2="${x+CW}" y2="${y}"/></g>`;
+  let g = `<g class="el" id="e-${r}-${c}"><rect class="mbg" x="${xc-17}" y="${y-19}" width="34" height="38" rx="6"/>`;
+  g += `<line x1="${x}" y1="${y}" x2="${xc-9}" y2="${y}"/><line x1="${xc+9}" y1="${y}" x2="${x+CW}" y2="${y}"/>`;
+  g += `<line x1="${xc-9}" y1="${y-14}" x2="${xc-9}" y2="${y+14}"/><line x1="${xc+9}" y1="${y-14}" x2="${xc+9}" y2="${y+14}"/>`;
+  if(el.t==='NC') g += `<line x1="${xc-14}" y1="${y+13}" x2="${xc+14}" y2="${y-13}"/>`;
+  if(el.ed==='U') g += `<line x1="${xc}" y1="${y+11}" x2="${xc}" y2="${y-11}"/><path d="M${xc-4} ${y-6} L${xc} ${y-12} L${xc+4} ${y-6}"/>`;
+  if(el.ed==='D') g += `<line x1="${xc}" y1="${y-11}" x2="${xc}" y2="${y+11}"/><path d="M${xc-4} ${y+6} L${xc} ${y+12} L${xc+4} ${y+6}"/>`;
+  g += `<text class="dl" x="${xc}" y="${y-23}">${esc(el.d||'?')}</text>`;
+  g += `<text class="cm" x="${xc}" y="${y+33}">${esc(short(P.cm[el.d]))}</text></g>`;
+  return g;
+}
+function drawCoil(r,co){
+  const x = LB + COLS*CW, y = ycOf(r), xc = x + COILW/2;
+  let g = `<g class="el" id="e-${r}-${COLS}">`;
+  if(co.t==='DSP'){
+    const bx1 = x + 8, bx2 = RB - 6;
+    g += `<rect class="mbg" x="${bx1-4}" y="${y-24}" width="${bx2-bx1+8}" height="48" rx="6"/>`;
+    g += `<line x1="${x}" y1="${y}" x2="${bx1}" y2="${y}"/><line x1="${bx2}" y1="${y}" x2="${RB}" y2="${y}"/>`;
+    g += `<rect class="bx" x="${bx1}" y="${y-19}" width="${bx2-bx1}" height="38" rx="2"/>`;
+    g += `<text class="pin" x="${bx1+5}" y="${y-6}">DSP ${co.row}行 ${['','小','中','大','特大'][co.size]||''} ${ALIGN[co.al]||''}</text>`;
+    g += `<text class="dsps" x="${bx1+5}" y="${y+12}">"${esc(short(co.s, 16))}"</text></g>`;
+    return g;
+  }
+  if(co.t==='TON' || co.t==='CTU'){
+    g += `<rect class="mbg" x="${xc-48}" y="${y-21}" width="96" height="42" rx="6"/>`;
+    g += `<line x1="${x}" y1="${y}" x2="${xc-42}" y2="${y}"/><line x1="${xc+42}" y1="${y}" x2="${RB}" y2="${y}"/>`;
+    g += `<rect class="bx" x="${xc-42}" y="${y-16}" width="84" height="32" rx="3"/>`;
+    g += `<text class="bt" x="${xc}" y="${y+5}">${co.t} ${esc(fmtPreset(co))}</text>`;
+    g += `<text class="val" id="v-${r}" x="${x+COILW-2}" y="${y-23}"></text>`;
+    if(co.t==='CTU' && co.rd) g += `<text class="rl" x="${x+4}" y="${y-23}">R:${esc(co.rd)}</text>`;
+  } else {
+    g += `<rect class="mbg" x="${xc-20}" y="${y-20}" width="40" height="40" rx="6"/>`;
+    g += `<line x1="${x}" y1="${y}" x2="${xc-15}" y2="${y}"/><line x1="${xc+15}" y1="${y}" x2="${RB}" y2="${y}"/>`;
+    g += `<circle cx="${xc}" cy="${y}" r="15"/>`;
+    if(co.t==='SET') g += `<text class="lt" x="${xc}" y="${y+5}">S</text>`;
+    if(co.t==='RST') g += `<text class="lt" x="${xc}" y="${y+5}">R</text>`;
+  }
+  g += `<text class="dl" x="${xc}" y="${y-23}">${esc(co.d||'?')}</text>`;
+  g += `<text class="cm" x="${xc}" y="${y+35}">${esc(short(P.cm[co.d],10))}</text></g>`;
+  return g;
+}
+function drawFB(r,c,e){
+  const x = LB + c*CW, y = ycOf(r), xe = x + FBW*CW;
+  const bx1 = x + 84, bx2 = xe - 70, bw = bx2 - bx1, xc = (bx1 + bx2)/2;
+  const ctu = e.t==='CTU', dsp = e.t==='DSPB', prx = e.t==='PRX', col = e.t==='COL';
+  const top = y - 22, bot = ctu ? y + 52 : col ? y + 72 : y + 32;
+  let g = `<g class="el" id="e-${r}-${c}">`;
+  g += `<rect class="mbg" x="${bx1-4}" y="${top-4}" width="${bw+8}" height="${bot-top+8}" rx="6"/>`;
+  g += `<line x1="${x}" y1="${y}" x2="${bx1}" y2="${y}"/><line x1="${bx2}" y1="${y}" x2="${xe}" y2="${y}"/>`;
+  g += `<rect class="bx" x="${bx1}" y="${top}" width="${bw}" height="${bot-top}" rx="1"/>`;
+  g += `<text class="fbt" x="${xc}" y="${top+13}">${dsp ? 'DSP' : e.t}</text>`;
+  g += `<text class="pin r" x="${bx2-5}" y="${y+4}">${dsp || col ? 'ENO' : 'Q'}</text>`;
+  const inArrow = (yy, label, val, cls) =>
+    `<line x1="${bx1-12}" y1="${yy}" x2="${bx1}" y2="${yy}"/><text class="${cls}" x="${bx1-15}" y="${yy+4}">${val}</text><text class="pin" x="${bx1+5}" y="${yy+4}">${label}</text>`;
+  const outArrow = (yy, label, id) =>
+    `<line x1="${bx2}" y1="${yy}" x2="${bx2+12}" y2="${yy}"/><text class="pin r" x="${bx2-5}" y="${yy+4}">${label}</text>` +
+    (e.ov ? `<text class="var" style="text-anchor:start" x="${bx2+15}" y="${yy+4}">${esc(e.ov)}</text><text class="fv" id="${id}" x="${bx2+15+e.ov.length*8}" y="${yy+4}"></text>` : `<text class="fv" id="${id}" x="${bx2+15}" y="${yy+4}"></text>`);
+  if(col){
+    g += `<text class="pin" x="${bx1+5}" y="${y+4}">EN</text>`;
+    g += inArrow(y+20, 'TH', Math.round(e.th)||0, 'lit');
+    [['R', e.r, '#dc2626'], ['G', e.g, '#16a34a'], ['B', e.b, '#2563eb']].forEach(([lab, v, colr], k) => {
+      const yy = y + 20 + k*20;
+      g += `<line x1="${bx2}" y1="${yy}" x2="${bx2+12}" y2="${yy}"/><text class="pin r" x="${bx2-5}" y="${yy+4}" style="fill:${colr};font-weight:700">${lab}</text>`;
+      g += `<text class="var${v ? '' : ' none'}" style="text-anchor:start" x="${bx2+15}" y="${yy+4}">${v ? esc(v) : '—'}</text><text class="fv" id="fv-${r}-${c}-${lab}" x="${bx2+17+(v ? v.length*8 : 8)}" y="${yy+4}"></text>`;
+    });
+    if(e.dv) g += `<text class="pin" x="${bx1+5}" y="${y+64}">→${esc(e.dv)}〜</text>`;
+    g += `<text class="dl" x="${xc}" y="${top-6}">色センサ</text>`;
+    return g + '</g>';
+  }
+  if(prx){
+    g += `<text class="pin" x="${bx1+5}" y="${y+4}">EN</text>`;
+    g += inArrow(y+20, 'TH', Math.round(e.th)||0, 'lit');
+    g += outArrow(y+20, 'Val', `fv-${r}-${c}`);
+    g += `<text class="dl" x="${xc}" y="${top-6}">近接センサ</text>`;
+    return g + '</g>';
+  }
+  if(dsp){
+    g += `<text class="pin" x="${bx1+5}" y="${y+4}">EN</text>`;
+    g += inArrow(y+20, 'Val', e.vr ? esc(e.vr) : '—', e.vr ? 'var' : 'var none');
+    g += `<text class="fv" id="fv-${r}-${c}" x="${bx2+4}" y="${y+24}"></text>`;
+    const info = `${e.row}行 ${['','小','中','大','特大'][e.size]||''}`;
+    g += `<text class="dl" x="${xc}" y="${top-6}">"${esc(short(dspbText(e,false), 12))}"<tspan class="cm"> ${info}</tspan></text>`;
+    return g + '</g>';
+  }
+  if(ctu){
+    g += `<path d="M${bx1} ${y-5} L${bx1+6} ${y} L${bx1} ${y+5}"/><text class="pin" x="${bx1+10}" y="${y+4}">CU</text>`;
+    g += inArrow(y+20, 'Reset', e.rd ? esc(e.rd) : '?', e.rd ? 'var' : 'var none');
+    g += outArrow(y+20, 'CV', `fv-${r}-${c}`);
+    g += inArrow(y+40, 'PV', Math.round(e.p)||0, 'lit');
+  } else {
+    g += `<text class="pin" x="${bx1+5}" y="${y+4}">In</text>`;
+    g += inArrow(y+20, 'PT', esc(fmtPT(e.p)), 'lit');
+    g += outArrow(y+20, 'ET', `fv-${r}-${c}`);
+  }
+  g += `<text class="dl" x="${xc}" y="${top-6}">${esc(e.d||'?')}${P.cm[e.d] ? '<tspan class="cm"> ' + esc(short(P.cm[e.d],10)) + '</tspan>' : ''}</text>`;
+  return g + '</g>';
+}
+function renderLadder(){
+  layout();
+  const rows = P.rows, n = rows.length;
+  const H = rowTop(n) + 44, W = RB + 24;
+  let s = '';
+  let rung = 0;
+  for(let r=0;r<n;r++){
+    const start = r===0 || !linkedDown(r-1);
+    if(start){
+      rung++;
+      if(r>0) s += `<line class="sepl" x1="4" y1="${rowTop(r)}" x2="${RB+20}" y2="${rowTop(r)}"/>`;
+      s += `<text class="rno" x="${LB-12}" y="${ycOf(r)+5}">${rung}</text>`;
+    }
+  }
+  rungs().forEach(([st,en],k) => {
+    const y1 = rowTop(st), y2 = rowTop(en+1), on = rsel && k >= rsel.a && k <= rsel.b;
+    s += `<rect class="rhit${on?' on':''}" data-rung="${k}" x="2" y="${y1+1}" width="${LB-10}" height="${y2-y1-2}" rx="4"/>`;
+    if(on) s += `<rect class="rband" x="${LB}" y="${y1+2}" width="${RB-LB}" height="${y2-y1-4}"/>`;
+  });
+  for(let r=0;r<n;r++) for(let c=0;c<=COLS;c++){
+    const x = c<COLS ? LB+c*CW : LB+COLS*CW, w = c<COLS ? CW : COILW;
+    const isSel = sel && sel.r===r && sel.c===c;
+    const has = c<COLS ? (!!rows[r].c[c] || covered(r,c) >= 0) : !!rows[r].coil;
+    const off = !has && !placeable(r, c);
+    s += `<rect class="hit${isSel?' sel':''}${has?' has':''}${off?' off':''}" data-r="${r}" data-c="${c}" x="${x+1}" y="${rowTop(r)+1}" width="${w-2}" height="${rowH(r)-2}" rx="6"/>`;
+  }
+  s += `<g id="flow"></g>`;
+  s += `<line class="bus el" x1="${LB}" y1="${TOP}" x2="${LB}" y2="${rowTop(n)}"/>`;
+  s += `<line class="bus el" x1="${RB}" y1="${TOP}" x2="${RB}" y2="${rowTop(n)}"/>`;
+  for(let r=0;r<n;r++){
+    const row = rows[r];
+    const wr = wired(r), y = ycOf(r);
+    for(let c=0;c<COLS;c++){
+      const e = row.c[c];
+      if(e) s += isFB(e) ? drawFB(r,c,e) : drawContact(r,c,e);
+      else if(covered(r,c) !== -1) {}
+      else if(wr[c]) s += `<line class="el" x1="${LB+c*CW}" y1="${y}" x2="${LB+(c+1)*CW}" y2="${y}"/>`;
+    }
+    if(row.coil) s += drawCoil(r,row.coil);
+    else if(isMain(r)) s += `<line class="el" x1="${LB+COLS*CW}" y1="${y}" x2="${RB}" y2="${y}"/>`;
+    if(r<n-1) row.v.forEach((v,c) => { if(v){ const X = LB+(c+1)*CW; s += `<line class="vl el" x1="${X}" y1="${ycOf(r)}" x2="${X}" y2="${ycOf(r+1)}"/>`; } });
+  }
+  for(let r=0;r<n;r++){
+    const row = rows[r], wr = wired(r), y = ycOf(r);
+    for(let b=0;b<COLS;b++){
+      if(b>0 && covered(r,b) >= 0) continue;
+      const left = b===0 ? (row.c[0] || wr[0]) : (row.c[b-1] || wr[b-1]);
+      const right = row.c[b] || wr[b];
+      if(!(left || (b>0 && right && (row.c[b-1] || wr[b-1])) || (b===0 && right))) continue;
+      const X = b===0 ? LB + 10 : LB + b*CW;
+      s += `<g class="insg" data-ir="${r}" data-ib="${b}"><rect x="${X-10}" y="${y-15}" width="20" height="30"/><circle cx="${X}" cy="${y}" r="9"/><text x="${X}" y="${y+5}">+</text></g>`;
+    }
+  }
+  s += `<text class="endt" x="${LB-30}" y="${rowTop(n)+28}">END</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.innerHTML = s;
+  applyMon();
+}
+
+/* ===== 編集 ===== */
+let undoStack = [], redoStack = [], lastSnap = null;
+const snap = () => JSON.stringify(P.rows);
+function commit(){
+  const cur = snap();
+  if(lastSnap !== null && cur !== lastSnap){ undoStack.push(lastSnap); if(undoStack.length > 100) undoStack.shift(); redoStack = []; }
+  lastSnap = cur;
+  save(); renderLadder(); renderCode(); updateUndoUI();
+}
+function undo(){
+  if(!undoStack.length){ toast('これ以上は戻せません'); return; }
+  redoStack.push(snap());
+  P.rows = JSON.parse(undoStack.pop()); lastSnap = snap();
+  rsel = null; sel = null; save(); renderLadder(); renderCode(); updateUndoUI();
+}
+function redo(){
+  if(!redoStack.length){ toast('やり直す操作がありません'); return; }
+  undoStack.push(snap());
+  P.rows = JSON.parse(redoStack.pop()); lastSnap = snap();
+  rsel = null; sel = null; save(); renderLadder(); renderCode(); updateUndoUI();
+}
+function updateUndoUI(){ $('bUndo').disabled = !undoStack.length; $('bRedo').disabled = !redoStack.length; }
+/* ===== 回路（行全体）の選択と操作 ===== */
+let rsel = null, ranchor = null, clip = null;
+function rungs(){ const out = []; let st = 0; for(let i=0;i<P.rows.length;i++){ if(i===P.rows.length-1 || !linkedDown(i)){ out.push([st,i]); st = i+1; } } return out; }
+function selRungs(){
+  const R = rungs(); let a, b;
+  if(rsel){ a = rsel.a; b = rsel.b; }
+  else if(sel){ const k = R.findIndex(([st,en]) => sel.r >= st && sel.r <= en); if(k < 0) return null; a = b = k; }
+  else return null;
+  a = Math.max(0, Math.min(a, R.length-1)); b = Math.max(a, Math.min(b, R.length-1));
+  return {a, b, from:R[a][0], to:R[b][1], R};
+}
+function fixLast(){ if(!P.rows.length) P.rows = [emptyRow()]; const l = P.rows[P.rows.length-1]; l.v = l.v.map(() => false); }
+function rungIndexAt(row){ return rungs().findIndex(([st]) => st===row); }
+function rungClick(k, shift){
+  if(shift && ranchor !== null){ rsel = {a:Math.min(ranchor,k), b:Math.max(ranchor,k)}; }
+  else { rsel = {a:k, b:k}; ranchor = k; }
+  sel = null; renderLadder();
+}
+function rungDelete(){
+  const s = selRungs(); if(!s){ toast('左端をクリックして回路を選んでください'); return; }
+  P.rows.splice(s.from, s.to - s.from + 1); fixLast();
+  const n = rungs().length, k = Math.min(s.a, n-1); rsel = {a:k, b:k}; ranchor = k; sel = null;
+  commit(); toast(`${s.b - s.a + 1} 回路を削除しました（Ctrl+Z で戻せます）`);
+}
+function rungCopy(cut){
+  const s = selRungs(); if(!s){ toast('左端をクリックして回路を選んでください'); return; }
+  clip = JSON.parse(JSON.stringify(P.rows.slice(s.from, s.to+1)));
+  if(cut){ rungDelete(); toast(`${s.b - s.a + 1} 回路を切り取りました`); }
+  else toast(`${s.b - s.a + 1} 回路をコピーしました`);
+}
+function rungPaste(){
+  if(!clip){ toast('コピーした回路がありません'); return; }
+  const s = selRungs(), at = s ? s.to + 1 : P.rows.length;
+  const add = JSON.parse(JSON.stringify(clip)), cnt = add.filter(r => !r.v.some(Boolean)).length;
+  P.rows.splice(at, 0, ...add); fixLast();
+  const a = rungIndexAt(at); rsel = {a, b:a+cnt-1}; ranchor = a; sel = null;
+  commit(); toast(`${cnt} 回路を貼り付けました`);
+}
+function rungInsert(){
+  const s = selRungs(), at = s ? s.from : P.rows.length;
+  P.rows.splice(at, 0, emptyRow());
+  const a = rungIndexAt(at); rsel = {a, b:a}; ranchor = a; sel = null; commit();
+}
+function rungMove(dir){
+  const s = selRungs(); if(!s){ toast('左端をクリックして回路を選んでください'); return; }
+  const R = s.R, len = s.to - s.from + 1;
+  if(dir < 0){
+    if(s.a === 0) return;
+    const prev = R[s.a-1], block = P.rows.splice(s.from, len);
+    P.rows.splice(prev[0], 0, ...block);
+  } else {
+    if(s.b === R.length-1) return;
+    const next = R[s.b+1], nlen = next[1] - next[0] + 1, block = P.rows.splice(s.from, len);
+    P.rows.splice(s.from + nlen, 0, ...block);
+  }
+  fixLast(); rsel = {a:s.a+dir, b:s.b+dir}; ranchor = rsel.a; sel = null; commit();
+}
+function freeAt(r, c, ign){
+  if(c < 0 || c >= COLS) return false;
+  const row = P.rows[r], e = row.c[c];
+  if(ign && ign.r===r && c >= ign.c && c < ign.c+FBW) return true;
+  if(e && e.t!=='H') return false;
+  const cv = covered(r, c);
+  if(cv===-2) return false;
+  if(cv >= 0 && !(ign && ign.r===r && cv===ign.c)) return false;
+  return true;
+}
+/* (r,c) からマス2つ分にタイマーを置けるか */
+function timerFits(r, c, ign){
+  if(c < 0 || c > COLS-FBW) return false;
+  for(let k=0;k<FBW;k++) if(!freeAt(r, c+k, ign)) return false;
+  for(let k=0;k<FBW-1;k++){
+    if(P.rows[r].v[c+k]) return false;
+    if(r > 0 && !isMain(r) && P.rows[r-1].v[c+k]) return false;
+  }
+  return true;
+}
+function eraseAt(r, c){
+  const row = P.rows[r];
+  if(c===COLS){ row.coil = null; return; }
+  const cv = covered(r, c);
+  if(cv===-2) return;
+  const o = cv >= 0 ? cv : c, w = isFB(row.c[o]) ? FBW : 1;
+  row.c[o] = null;
+  removeCols(r, o, w);
+}
+/* 移動のあと：回路の中で、どの行にも部品のない列を左へ詰める（回路の意味が変わらない列だけ） */
+function compactRung(rowObj){
+  for(let guard=0; guard<COLS; guard++){
+    const r = P.rows.indexOf(rowObj); if(r < 0) return;
+    const [st,en] = rungOf(r), rows = P.rows;
+    let last = -1;
+    for(let i=st;i<=en;i++){
+      rows[i].c.forEach((e,c) => { if(e && e.t!=='H') last = Math.max(last, isFB(e) ? c+FBW-1 : c); });
+      if(i < en) rows[i].v.forEach((v,c) => { if(v && c < COLS-1) last = Math.max(last, c); });
+    }
+    const linkAt = (i,b) => b >= 1 && b <= COLS && (rows[i].v[b-1] || (i > st && rows[i-1].v[b-1]));
+    let did = false;
+    for(let c=0;c<=last && !did;c++){
+      let ok = true;
+      for(let i=st;i<=en && ok;i++){
+        const row = rows[i], e = row.c[c];
+        if((e && e.t!=='H') || covered(i,c) >= 0){ ok = false; break; }
+        const wr = wired(i);
+        if(wr[c]) continue;
+        const L = (c > 0 && (row.c[c-1] || wr[c-1])) || linkAt(i, c);
+        const R = (row.c[c+1] || wr[c+1]) || linkAt(i, c+1);
+        if(L && R) ok = false;
+      }
+      if(ok) did = removeCols(st, c, 1);
+    }
+    if(!did) return;
+  }
+}
+/* 行の中の各区間（縦線と縦線の間）で、部品を左へ寄せる（回路の意味は変わらない） */
+function packRow(r){
+  const rows = P.rows, row = rows[r], A = new Set([0, COLS]);
+  if(r > 0 && !isMain(r)) rows[r-1].v.forEach((v,c) => { if(v) A.add(c+1); });
+  if(r < rows.length-1) row.v.forEach((v,c) => { if(v) A.add(c+1); });
+  const pts = [...A].sort((x,y) => x-y);
+  for(let k=0;k<pts.length-1;k++){
+    const a = pts[k], e = pts[k+1], items = [];
+    for(let c=a;c<e;c++){ const el = row.c[c]; if(el && el.t!=='H') items.push(el); }
+    for(let c=a;c<e;c++) row.c[c] = null;
+    let x = a;
+    for(const el of items){ row.c[x] = el; x += isFB(el) ? FBW : 1; }
+  }
+}
+function packRung(rowObj){
+  const r = P.rows.indexOf(rowObj); if(r < 0) return;
+  const [st,en] = rungOf(r);
+  for(let i=st;i<=en;i++) packRow(i);
+}
+function afterMove(...rowObjs){ tidy(); rowObjs.forEach(o => { if(o){ packRung(o); compactRung(o); } }); tidy(); }
+function locate(el, coil){ for(let i=0;i<P.rows.length;i++){ if(coil){ if(P.rows[i].coil===el) return {r:i, c:COLS}; } else { const c = P.rows[i].c.indexOf(el); if(c >= 0) return {r:i, c}; } } return null; }
+/* 回路のどの行でも空いている列（b から w 列）を取りのぞき、右側を左へ詰める */
+function removeCols(r, b, w){
+  const rg = rungOf(r); if(!rg) return false;
+  const [st,en] = rg;
+  for(let i=st;i<=en;i++) for(let k=b;k<b+w;k++){
+    const e = P.rows[i].c[k];
+    if(e && e.t!=='H') return false;
+    if(covered(i,k) >= 0) return false;
+  }
+  for(let i=st;i<=en;i++){
+    const row = P.rows[i];
+    row.c.splice(b, w); while(row.c.length < COLS) row.c.push(null);
+    const nv = Array(COLS).fill(false);
+    row.v.forEach((v,j) => {
+      if(!v) return;
+      const bd = j + 1;
+      if(j===COLS-1) nv[j] = true;
+      else if(bd <= b) nv[j] = true;
+      else if(bd > b + w) nv[j - w] = true;
+      else if(b >= 1) nv[b - 1] = true;
+    });
+    row.v = nv;
+  }
+  return true;
+}
+function act(r,c){
+  sel = {r,c};
+  const row = P.rows[r];
+  if(tool==='select'){ renderLadder(); return; }
+  const cv = c < COLS ? covered(r,c) : -1;
+  if(tool==='NO' || tool==='NC'){
+    if(c===COLS){ toast('接点は右端（コイルの列）には置けません'); renderLadder(); return; }
+    if(cv===-2){ toast('ここはカウンタの下の行です。リセットにつなぐ接点はブロックより左に置きます'); renderLadder(); return; }
+    if(cv >= 0 || isFB(row.c[c])){ editAt(r,c); return; }
+    const cur = row.c[c] && row.c[c].d ? row.c[c] : null;
+    devDialog(tool, cur, d => { row.c[c] = {t:tool, d}; commit(); });
+    renderLadder(); return;
+  }
+  if(tool==='V'){
+    if(c===COLS){ toast('縦線はコイルより左のマスで引きます'); renderLadder(); return; }
+    if(isFB(row.c[c]) || cv===-2 || ctuCol(row) >= 0){ toast('ここには縦線を引けません'); renderLadder(); return; }
+    if(r===P.rows.length-1) P.rows.push(emptyRow());
+    row.v[c] = !row.v[c]; commit(); return;
+  }
+  if(tool==='erase'){ eraseAt(r,c); tidy(); commit(); return; }
+  if(tool==='TIM' || tool==='CNT'){
+    if(c===COLS){ toast('タイマー・カウンタは線の上に置きます'); renderLadder(); return; }
+    if(cv >= 0 || isFB(row.c[c])){ editAt(r,c); return; }
+    if(c > COLS-FBW) c = COLS-FBW;
+    if(!timerFits(r,c)){ toast('空いているマスが横に3つ必要です'); renderLadder(); return; }
+    sel = {r,c};
+    devDialog(tool, null, (d,p,opt) => {
+      if(tool==='CNT') row.c[c] = {t:'CTU', d, p, rd:opt||null};
+      else row.c[c] = {t:opt||'TON', d, p};
+      for(let k=1;k<FBW;k++) row.c[c+k] = null;
+      commit();
+    });
+    renderLadder(); return;
+  }
+  if(COILS.includes(tool)){
+    if(isResetRow(r)){ toast('カウンタのリセット行にはコイルを置けません'); renderLadder(); return; }
+    const cur = row.coil && row.coil.t===tool ? row.coil : null;
+    sel = {r, c:COLS};
+    devDialog(tool, cur, (d,p,rd) => { row.coil = {t:tool, d}; if(p!=null) row.coil.p = p; if(rd!==undefined) row.coil.rd = rd; commit(); });
+    renderLadder(); return;
+  }
+}
+
+/* ===== 表示命令（OLED） ===== */
+/* 文字の中の {C0} {T0} {X0} {Y0} {M0} を値に置きかえる。{C0:3} は3けた右よせ、{C0:03} は0うめ */
+function parseTpl(str){
+  const parts = []; const re = /\{([XYMTCD])(\d+)(?::(0?)(\d))?\}/g; let last = 0, m;
+  while((m = re.exec(str))){
+    if(m.index > last) parts.push(str.slice(last, m.index));
+    const n = +m[2];
+    if(n < COUNT[m[1]]) parts.push([m[1], n, m[4] ? +m[4] : 0, m[3] ? 1 : 0]); else parts.push(m[0]);
+    last = re.lastIndex;
+  }
+  if(last < str.length) parts.push(str.slice(last));
+  return parts;
+}
+function fmtTpl(str, live){
+  return parseTpl(str).map(q => {
+    if(typeof q === 'string') return q;
+    const [t, n, w, z] = q; let v;
+    if(t==='C') v = String(live ? (MON.cv[n]||0) : 0);
+    else if(t==='D') v = live ? fmtNum((MON.dv||[])[n]) : '0';
+    else if(t==='T'){ const tv = live ? (MON.tv[n]||0) : 0; v = (tv/10).toFixed(1); }
+    else v = live && MON[t] && MON[t][n] ? 'ON' : 'OFF';
+    if(w && v.length < w) v = (z ? '0' : ' ').repeat(w - v.length) + v;
+    return v;
+  }).join('');
+}
+const isAscii = s => /^[\x20-\x7e]*$/.test(s);
+const ALIGN = ['左','中央','右'];
+function dspDialog(cur, cb, opts={}){
+  const d = cur ? {...cur} : {t:'DSP', s:'COUNT {C0}', row:1, size:2, al:0};
+  const box = $('dspDlg');
+  $('xTitle').textContent = cur ? '表示の設定' : '表示：OLED に出す文字';
+  $('xText').value = d.s; $('xRow').value = d.row; $('xSize').value = d.size; $('xAl').value = d.al;
+  let ins = '<option value="">値を入れる…</option>';
+  for(const k of ['D','C','T','X','Y','M']) for(let i=0;i<COUNT[k];i++){
+    const dv = k+i, lab = {D:'の値', C:'の回数', T:'の時間(秒)', X:'のON/OFF', Y:'のON/OFF', M:'のON/OFF'}[k];
+    ins += `<option value="{${dv}}">${dv}${lab}${P.cm[dv] ? '（' + esc(P.cm[dv]) + '）' : ''}</option>`;
+  }
+  $('xIns').innerHTML = ins;
+  const read = () => { d.s = $('xText').value; d.row = +$('xRow').value; d.size = +$('xSize').value; d.al = +$('xAl').value; };
+  const upd = () => {
+    read();
+    const ok = isAscii(d.s);
+    $('xErr').textContent = ok ? '' : '半角の英数字・記号だけ表示できます（日本語は表示できません）';
+    const w = fmtTpl(d.s, false).length * 8 * d.size;
+    $('xInfo').textContent = `1行に入るのは ${Math.floor(128/(8*d.size))} 文字・この行は ${8*d.size} ドットの高さです` + (w > 128 ? '（はみ出します）' : '');
+    drawOled($('xPrev'), [{...d}], false);
+  };
+  $('xText').oninput = upd; $('xRow').onchange = upd; $('xSize').onchange = upd; $('xAl').onchange = upd;
+  $('xIns').onchange = () => { const v = $('xIns').value; if(!v) return; const t = $('xText'), p = t.selectionStart ?? t.value.length; t.value = t.value.slice(0,p) + v + t.value.slice(t.selectionEnd ?? p); $('xIns').value = ''; t.focus(); upd(); };
+  $('xDel').hidden = !opts.onDelete;
+  $('xDel').onclick = () => { box.hidden = true; opts.onDelete(); };
+  $('xCancel').onclick = () => { box.hidden = true; };
+  $('xOk').onclick = () => { read(); if(!isAscii(d.s)){ toast('半角の英数字・記号だけにしてください'); return; } box.hidden = true; cb(d); };
+  box.hidden = false; upd(); setTimeout(() => $('xText').focus(), 30);
+}
+$('dspDlg').addEventListener('click', e => { if(e.target.id==='dspDlg') $('dspDlg').hidden = true; });
+/* OLED の絵（ブラウザでの見た目。実機の文字の形とは少し違います） */
+const glyphCache = {};
+const FONT58 = "00000000000000000008080808000800001414140000000014143e143e141400081c0a1c281c08000004140814100000040a0a040a0a14000008080800000000000804040404080000040808080804000000120c1e0c1200000008083e0808000000000000180804000000001e0000000000000000081c080010100804020200000814141414080000080c0808081c00000c12100c021e00001e080c10120c0000080c0a1e080800001e020e10120c00000c020e12120c00001e100808040400000c120c12120c00000c12121c100c0000000c0c000c0c00000018180018080400100804040810000000001e001e0000000408101008040000081410080008001824322a2a120418000c12121e121200000e120e12120e00000c120202120c00000e121212120e00001e020e02021e00001e020e02020200000c12021a120c000012121e12121200001c080808081c00001c0808080a040000120a060a0a12000002020202021e0000121e1e121212000012161e1a1a1200000c121212120c00000e12120e020200000c1212161a0c10000e12120e121200000c120408120c00001c0808080808000012121212120c0000121212120c0c00001212121e1e12000012120c0c1212000022221408080800001e100804021e00001c040404041c000002020408101000001c101010101c000008140000000000000000000000001e00040800000000000000001c12121c000002020e12120e0000000018040418000010101c12121c000000000c1a060c00000814040e0404000000000c121c100c0002020e121212000008000c08081c000010001010101408000202120e121200000c080808081c00000000162a2a2a000000000e121212000000000c12120c000000000e120e02020000001c121c10100000000a16020200000000180c100c000004040e041408000000001212121c000000001414140800000000222a2a1400000000120c0c120000000012121c120c0000001e08041e0018040806080418000008080808080800060804180408060000140a0000000000";  // 5x8 ドットの英数字（ASCII 32〜126）
+function glyph(ch){
+  if(glyphCache[ch]) return glyphCache[ch];
+  const k = ch.charCodeAt(0) - 32, bits = [];
+  if(k >= 0 && k < 95) for(let j=0;j<8;j++){ const v = parseInt(FONT58.substr(k*16 + j*2, 2), 16); for(let i=0;i<8;i++) if(v >> i & 1) bits.push([i,j]); }
+  return glyphCache[ch] = bits;
+}
+function drawOled(cv, list, live){
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0,0,128,64); ctx.fillStyle = '#7dd3fc';
+  for(const d of list){
+    const txt = fmtTpl(d.s || '', live), n = d.size || 1, w = txt.length * 8 * n;
+    let x = d.al===1 ? Math.floor((128 - w)/2) : d.al===2 ? 128 - w : 0; const y = ((d.row||1) - 1) * 8;
+    for(const ch of txt){ for(const [i,j] of glyph(ch)) ctx.fillRect(x + i*n, y + j*n, n, n); x += 8*n; }
+  }
+}
+function renderOledPanel(pre){
+  const list = []; let any = false;
+  P.rows.forEach((row,i) => {
+    const co = row.coil; if(co && co.t==='DSP'){ any = true; if(!MON.active || (pre && pre[i] && pre[i][COLS])) list.push(co); }
+    row.c.forEach((e,c) => { if(e && e.t==='DSPB'){ any = true; if(!MON.active || (pre && pre[i] && pre[i][c])) list.push({s:dspbText(e, MON.active), row:e.row, size:e.size, al:e.al}); } });
+  });
+  $('oledWrap').hidden = !any;
+  if(!any) return;
+  $('oledNote').textContent = MON.active ? '実行中：いま表示されている内容' : '止まっているとき：すべての表示命令を重ねて表示（配置の確認用）';
+  drawOled($('oled'), list, MON.active);
+}
+
+/* ===== 表示ブロック（EN が ON のとき、Val の変数を OLED に出す） ===== */
+function dspbText(e, live){
+  let v = '';
+  if(e.vr){ v = live ? fmtNum((MON.dv||[])[+e.vr.slice(1)]) : '0'; if(e.w && v.length < e.w) v = (e.z ? '0' : ' ').repeat(e.w - v.length) + v; }
+  return (e.pre||'') + v + (e.suf||'');
+}
+function dspbDialog(cur, cb, opts={}){
+  const e = cur ? {...cur} : {t:'DSPB', pre:'CNT:', vr:'', suf:'', w:3, z:false, row:1, size:2, al:0};
+  $('bTitle').textContent = cur ? '表示ブロックの設定' : '表示ブロック（DSP）';
+  $('bPre').value = e.pre||''; $('bSuf').value = e.suf||''; $('bVar').innerHTML = dvOptions(e.vr||'');
+  $('bW').value = e.w||0; $('bZ').checked = !!e.z; $('bRow').value = e.row; $('bSize').value = e.size; $('bAl').value = e.al;
+  const read = () => { e.pre = $('bPre').value; e.suf = $('bSuf').value; e.vr = $('bVar').value || ''; e.w = +$('bW').value; e.z = $('bZ').checked; e.row = +$('bRow').value; e.size = +$('bSize').value; e.al = +$('bAl').value; };
+  const upd = () => {
+    read();
+    const ok = isAscii(e.pre + e.suf);
+    $('bErr').textContent = ok ? '' : '前の文字・後の文字は半角の英数字・記号だけです';
+    const txt = dspbText(e, false), w = txt.length * 8 * e.size;
+    $('bInfo').textContent = `1行に入るのは ${Math.floor(128/(8*e.size))} 文字` + (w > 128 ? '（はみ出します）' : '') + (e.vr ? '' : '　※ Val を選ばないと文字だけ表示します');
+    drawOled($('bPrev'), [{s:txt, row:e.row, size:e.size, al:e.al}], false);
+  };
+  ['bPre','bSuf'].forEach(id => $(id).oninput = upd);
+  ['bVar','bW','bZ','bRow','bSize','bAl'].forEach(id => $(id).onchange = upd);
+  const box = $('dspbDlg');
+  $('bDelB').hidden = !opts.onDelete;
+  $('bDelB').onclick = () => { box.hidden = true; opts.onDelete(); };
+  $('bCancel').onclick = () => { box.hidden = true; };
+  $('bOk').onclick = () => { read(); if(!isAscii(e.pre + e.suf)){ toast('半角の英数字・記号だけにしてください'); return; } box.hidden = true; cb(e); };
+  box.hidden = false; upd();
+}
+$('dspbDlg').addEventListener('click', ev => { if(ev.target.id==='dspbDlg') $('dspbDlg').hidden = true; });
+
+/* ===== 近接センサ（APDS-9960）ブロック ===== */
+function prxDialog(cur, cb, opts={}){
+  const e = cur ? {...cur} : {t:'PRX', ov:'', th:100, gain:0};
+  $('pxTitle').textContent = cur ? '近接センサの設定' : '近接センサ（APDS-9960）';
+  $('pxVar').innerHTML = dvOptions(e.ov || ''); $('pxTh').value = e.th; $('pxGain').value = e.gain ?? 0;
+  const clamp = v => Math.max(0, Math.min(255, Math.round(Number(v)||0)));
+  $('pxMinus').onclick = () => { $('pxTh').value = clamp(+$('pxTh').value - 10); };
+  $('pxPlus').onclick = () => { $('pxTh').value = clamp(+$('pxTh').value + 10); };
+  const box = $('prxDlg');
+  $('pxDel').hidden = !opts.onDelete;
+  $('pxDel').onclick = () => { box.hidden = true; opts.onDelete(); };
+  $('pxCancel').onclick = () => { box.hidden = true; };
+  $('pxOk').onclick = () => { e.ov = $('pxVar').value || null; e.th = clamp($('pxTh').value); e.gain = +$('pxGain').value; box.hidden = true; cb(e); };
+  box.hidden = false;
+}
+$('prxDlg').addEventListener('click', ev => { if(ev.target.id==='prxDlg') $('prxDlg').hidden = true; });
+
+/* ===== 色センサ（APDS-9960）ブロック ===== */
+function colDialog(cur, cb, opts={}){
+  const e = cur ? {...cur} : {t:'COL', r:'M0', g:'M1', b:'M2', th:30, dv:''};
+  $('clTitle').textContent = cur ? '色センサの設定' : '色センサ（APDS-9960）';
+  $('clR').innerHTML = bitOptions(e.r||''); $('clG').innerHTML = bitOptions(e.g||''); $('clB').innerHTML = bitOptions(e.b||'');
+  let o = '<option value="">なし</option>';
+  for(let i=0;i<=COUNT.D-4;i++) o += `<option value="D${i}"${'D'+i===e.dv?' selected':''}>D${i}〜D${i+3}（明るさ・赤・緑・青）</option>`;
+  $('clDv').innerHTML = o; $('clTh').value = e.th;
+  const REF = [['R','赤','#dc2626'], ['G','緑','#16a34a'], ['B','青','#2563eb'], ['N','なし（背景）','#64748b']];
+  const RO = locked();
+  e.ref = JSON.parse(JSON.stringify(P.io.col || {}));
+  $('clRefBox').hidden = RO; $('clRefRO').hidden = !RO; $('clTeach').hidden = RO;
+  if(RO){
+    const got = REF.filter(([k]) => (P.io.col||{})[k]);
+    $('clRefRO').innerHTML = '🔒 見本は先生が設定しています。' + (got.length ? '<br>' + got.map(([k,l,cl]) => `<span style="color:${cl};font-weight:700">${l}</span> ${P.io.col[k].join(' / ')}`).join('　') : '（見本なし：いちばん強い色で判定）');
+  }
+  const liveVals = () => { const dv = $('clDv').value; if(!MON.active || !dv) return null; const b0 = +dv.slice(1), a = MON.dv || []; return [1,2,3].map(q => Math.round(Number(a[b0+q])||0)); };
+  const drawRef = () => {
+    $('clRefT').innerHTML = `<tr><th></th><th>R</th><th>G</th><th>B</th><th></th></tr>` + REF.map(([k,l,cl]) => {
+      const v = e.ref[k] || ['','',''];
+      return `<tr><td style="color:${cl};font-weight:700">${l}</td>${[0,1,2].map(q => `<td><input type="number" min="0" data-rk="${k}" data-q="${q}" value="${v[q]}"></td>`).join('')}<td><button class="btn sm" data-teach="${k}">いまの値</button> <button class="btn sm" data-clr="${k}">消す</button></td></tr>`;
+    }).join('');
+  };
+  const readRef = () => {
+    $('clRefT').querySelectorAll('input[data-rk]').forEach(inp => {
+      const k = inp.dataset.rk; e.ref[k] = e.ref[k] || ['','',''];
+      e.ref[k][+inp.dataset.q] = inp.value === '' ? '' : Math.max(0, Math.round(Number(inp.value)||0));
+    });
+    for(const k of Object.keys(e.ref)) if(e.ref[k].some(v => v === '')) delete e.ref[k];
+  };
+  drawRef();
+  $('clRefT').onclick = ev => {
+    const t = ev.target.closest('[data-teach]'), c = ev.target.closest('[data-clr]');
+    if(t){ const v = liveVals(); if(!v){ toast('実行中に「値 → 変数」を選ぶと、いまの値を登録できます'); return; } readRef(); e.ref[t.dataset.teach] = v; drawRef(); }
+    if(c){ readRef(); delete e.ref[c.dataset.clr]; drawRef(); }
+  };
+  const showLive = () => { const v = liveVals(); $('clLive').textContent = v ? `いまの値　R:${v[0]}　G:${v[1]}　B:${v[2]}` : '（実行中で「値 → 変数」を選んでいると、ここにいまの値が出ます）'; };
+  showLive(); clearInterval(colDialog.tm); colDialog.tm = setInterval(() => { if($('colDlg').hidden) clearInterval(colDialog.tm); else showLive(); }, 300);
+  const clamp = v => Math.max(0, Math.round(Number(v)||0));
+  $('clMinus').onclick = () => { $('clTh').value = clamp(+$('clTh').value - 10); };
+  $('clPlus').onclick = () => { $('clTh').value = clamp(+$('clTh').value + 10); };
+  const box = $('colDlg');
+  $('clDel').hidden = !opts.onDelete;
+  $('clDel').onclick = () => { box.hidden = true; opts.onDelete(); };
+  $('clCancel').onclick = () => { box.hidden = true; };
+  $('clOk').onclick = () => {
+    e.r = $('clR').value || null; e.g = $('clG').value || null; e.b = $('clB').value || null;
+    e.th = clamp($('clTh').value); e.dv = $('clDv').value || null;
+    const outs = [e.r, e.g, e.b].filter(Boolean);
+    if(new Set(outs).size !== outs.length){ toast('R・G・B には別々の変数を選んでください'); return; }
+    if(!RO){
+      readRef();
+      const changed = JSON.stringify(P.io.col || {}) !== JSON.stringify(e.ref);
+      P.io.col = e.ref;
+      if(changed){ renderSide(); if(TEACHER) toast('色の見本を変えました。デバイスタブの「config.json を書き出す」で保存してください'); }
+    }
+    delete e.ref;
+    box.hidden = true; cb(e);
+  };
+  box.hidden = false;
+}
+$('colDlg').addEventListener('click', ev => { if(ev.target.id==='colDlg') $('colDlg').hidden = true; });
+
+/* ===== 部品をえらぶダイアログ ===== */
+function openPicker(title, items, onPick){
+  $('pTitle').textContent = title;
+  $('pOpts').innerHTML = items.map(it => `<button class="popt" data-k="${it.id}"${it.disabled?' disabled':''}>${iconOf(it.icon||it.id)}<span>${esc(it.label)}</span>${it.why?`<small>${esc(it.why)}</small>`:''}</button>`).join('');
+  $('pOpts').onclick = e => { const b = e.target.closest('[data-k]'); if(!b || b.disabled) return; $('pick').hidden = true; onPick(b.dataset.k); };
+  $('pCancel').onclick = () => { $('pick').hidden = true; };
+  $('pick').hidden = false;
+}
+$('pick').addEventListener('click', e => { if(e.target.id==='pick') $('pick').hidden = true; });
+
+/* 列を差し込む：回路内のすべての行で b 列目から右へ w マスずらす */
+function rungOf(r){ return rungs().find(([st,en]) => r >= st && r <= en); }
+function canInsert(r, w){
+  const [st,en] = rungOf(r);
+  for(let i=st;i<=en;i++){
+    const row = P.rows[i];
+    for(let k=COLS-w;k<COLS;k++){ if(row.c[k] && row.c[k].t!=='H') return false; if(covered(i,k) >= 0) return false; }
+    for(let j=COLS-w-1;j<COLS-1;j++) if(j >= 0 && row.v[j]) return false;
+  }
+  return true;
+}
+/* 割り込み：同じ区間（縦線と縦線の間）に空きマスがあれば、その行の中だけでずらす。なければ列ごと差し込む */
+function insertAt(r, b, w){
+  if(w === 1 && shiftInRow(r, b)) return true;
+  return insertCols(r, b, w);
+}
+function shiftInRow(r, b){
+  const rows = P.rows, row = rows[r], A = new Set([0, COLS]);
+  if(r > 0 && !isMain(r)) rows[r-1].v.forEach((v,c) => { if(v) A.add(c+1); });
+  if(r < rows.length-1) row.v.forEach((v,c) => { if(v) A.add(c+1); });
+  if(A.has(b) && b !== 0) return false;
+  let e = COLS; for(const x of A) if(x > b && x < e) e = x;
+  let k = -1;
+  for(let c=b;c<e;c++){ const el = row.c[c]; if((!el || el.t==='H') && covered(r,c) < 0){ k = c; break; } }
+  if(k < 0) return false;
+  for(let c=k;c>b;c--) row.c[c] = row.c[c-1];
+  row.c[b] = null;
+  return true;
+}
+function insertCols(r, b, w){
+  if(!canInsert(r, w)) return false;
+  const [st,en] = rungOf(r);
+  for(let i=st;i<=en;i++){
+    const row = P.rows[i];
+    row.c.splice(b, 0, ...Array(w).fill(null)); row.c.length = COLS;
+    const nv = Array(COLS).fill(false);
+    row.v.forEach((v,j) => { if(!v) return; if(j===COLS-1) nv[j] = true; else if(j+1 >= b) nv[j+w] = true; else nv[j] = true; });
+    row.v = nv;
+  }
+  return true;
+}
+const FULL_MSG = '回路の右側に空きがないので差し込めません';
+function contactItems(r, c, insert){
+  const items = [{id:'NO', label:'A接点'}, {id:'NC', label:'B接点'}];
+  const fbOk = insert ? canInsert(r, FBW) : (c <= COLS-FBW ? timerFits(r, Math.min(c, COLS-FBW)) : timerFits(r, COLS-FBW));
+  const why = fbOk ? '' : (insert ? '右側の空きが足りません' : '空きマスが3つ必要');
+  items.push({id:'TIM', label:'タイマー', disabled:!fbOk, why});
+  items.push({id:'CNT', label:'カウンタ', disabled:!fbOk, why});
+  items.push({id:'DSPB', icon:'DSP', label:'表示（DSP）', disabled:!fbOk, why});
+  items.push({id:'PRX', label:'近接センサ', disabled:!fbOk, why});
+  items.push({id:'COL', label:'色センサ', disabled:!fbOk, why});
+  return items;
+}
+function placeNew(kind, r, c, insert){
+  const row = P.rows[r];
+  if(kind==='NO' || kind==='NC'){
+    devDialog(kind, null, (d,p,opt,k,ov,ed) => {
+      if(insert && !insertAt(r, c, 1)){ toast(FULL_MSG); return; }
+      row.c[c] = {t:k||kind, d}; if(ed) row.c[c].ed = ed; sel = {r,c}; commit();
+    }, {kinds:['NO','NC']});
+  } else {
+    let cc = insert ? c : Math.min(c, COLS-FBW);
+    const put = el => {
+      if(insert && !insertCols(r, cc, FBW)){ toast(FULL_MSG); return; }
+      row.c[cc] = el; for(let k=1;k<FBW;k++) row.c[cc+k] = null;
+      sel = {r, c:cc}; commit();
+    };
+    if(kind==='DSPB'){ dspbDialog(null, put); return; }
+    if(kind==='PRX'){ prxDialog(null, put); return; }
+    if(kind==='COL'){ colDialog(null, put); return; }
+    devDialog(kind, null, (d,p,opt,kk,ov) => {
+      if(insert && !insertCols(r, cc, FBW)){ toast(FULL_MSG); return; }
+      if(kind==='CNT') row.c[cc] = {t:'CTU', d, p, rd:opt||null, ov:ov||null};
+      else row.c[cc] = {t:opt||'TON', d, p, ov:ov||null};
+      for(let k=1;k<FBW;k++) row.c[cc+k] = null;
+      sel = {r, c:cc}; commit();
+    });
+  }
+}
+function onCellClick(r, c){
+  const row = P.rows[r];
+  const hasEl = c===COLS ? !!row.coil : (!!row.c[c] && row.c[c].t!=='H') || covered(r,c) >= 0;
+  if(!hasEl && !placeable(r, c)){ sel = null; renderLadder(); toast(NOPLACE); return; }
+  sel = {r,c};
+  if(c===COLS){
+    renderLadder();
+    if(row.coil) return editPart(r, c);
+    devDialog('OUT', null, d => { row.coil = {t:'OUT', d}; commit(); });
+    return;
+  }
+  const cv = covered(r,c);
+  if(cv >= 0) return editPart(r, cv);
+  const e = row.c[c];
+  if(e && e.t!=='H') return editPart(r, c);
+  renderLadder();
+  const items = contactItems(r, c, false);
+  openPicker('部品をえらぶ', items, k => placeNew(k, r, c, false));
+}
+function onInsertClick(r, b){
+  sel = null; renderLadder();
+  if(!canInsert(r, 1)){ toast(FULL_MSG); return; }
+  openPicker('ここに割り込んで入れる部品', contactItems(r, b, true), k => placeNew(k, r, b, true));
+}
+function editPart(r, c){
+  sel = {r,c}; renderLadder();
+  const row = P.rows[r];
+  const del = () => { const ro = P.rows[r]; eraseAt(r, c); afterMove(ro); sel = null; commit(); };
+  if(c===COLS && row.coil.t==='DSP'){
+    dspDialog(row.coil, d => { row.coil = d; commit(); }, {onDelete: del});
+    return;
+  }
+  if(c===COLS){
+    const co = row.coil;
+    devDialog(co.t, co, (d,p,rd) => { co.d = d; if(p!=null) co.p = p; if(rd!==undefined) co.rd = rd; commit(); }, {
+      onDelete: del,
+      onParallel: () => devDialog('OUT', null, d => { addParallel(r, COLS, {t:'OUT', d}); tidy(); commit(); }),
+      parLabel: '並列にコイルを追加'
+    });
+    return;
+  }
+  const el = row.c[c];
+  if(el.t==='NO' || el.t==='NC'){
+    devDialog(el.t, el, (d,p,opt,k,ov,ed) => { el.d = d; if(k) el.t = k; if(ed) el.ed = ed; else delete el.ed; commit(); }, {
+      kinds:['NO','NC'], onDelete: del,
+      onParallel: () => openPicker('下に並列でつなぐ部品', [{id:'NO', label:'A接点'}, {id:'NC', label:'B接点'}], k =>
+        devDialog(k, null, (d,p,opt,kk,ov,ed) => { const ne = {t:kk||k, d}; if(ed) ne.ed = ed; addParallel(r, c, ne); tidy(); sel = null; commit(); }, {kinds:['NO','NC']}))
+    });
+  } else if(el.t==='COL'){
+    colDialog(el, n => { row.c[c] = n; commit(); }, {onDelete: del});
+  } else if(el.t==='PRX'){
+    prxDialog(el, n => { row.c[c] = n; commit(); }, {onDelete: del});
+  } else if(el.t==='DSPB'){
+    dspbDialog(el, n => { row.c[c] = n; commit(); }, {onDelete: del});
+  } else if(isFB(el)){
+    devDialog(el.t==='CTU' ? 'CNT' : 'TIM', el, (d,p,opt,kk,ov) => { el.d = d; el.p = p; el.ov = ov||null; if(el.t==='CTU') el.rd = opt||null; else if(opt) el.t = opt; commit(); }, {onDelete: del});
+  }
+}
+function editAt(r,c){
+  const row = P.rows[r];
+  if(c===COLS){ if(row.coil){ const co=row.coil; devDialog(co.t, co, (d,p,rd)=>{ co.d=d; if(p!=null) co.p=p; if(rd!==undefined) co.rd=rd; commit(); }); } return; }
+  const cv = covered(r,c); if(cv >= 0) c = cv;
+  const el = row.c[c];
+  if(el && (el.t==='NO'||el.t==='NC')) devDialog(el.t, el, d => { el.d = d; commit(); });
+  else if(isFB(el)) devDialog(el.t==='CTU' ? 'CNT' : 'TIM', el, (d,p,opt) => { el.d = d; el.p = p; if(el.t==='CTU') el.rd = opt||null; else if(opt) el.t = opt; commit(); });
+}
+svg.addEventListener('click', e => {
+  if(suppressClick){ suppressClick = false; return; }
+  const rh = e.target.closest('[data-rung]'); if(rh){ rungClick(+rh.dataset.rung, e.shiftKey); return; }
+  rsel = null;
+  const z = e.target.closest('[data-ir]'); if(z){ onInsertClick(+z.dataset.ir, +z.dataset.ib); return; }
+  const h = e.target.closest('[data-r]'); if(!h) return; onCellClick(+h.dataset.r, +h.dataset.c);
+});
+
+document.addEventListener('keydown', e => {
+  if(!$('dlg').hidden){ if(e.key==='Escape') closeDlg(); return; }
+  if(!$('pick').hidden){ if(e.key==='Escape') $('pick').hidden = true; return; }
+  if(!$('dspbDlg').hidden){ if(e.key==='Escape') $('dspbDlg').hidden = true; return; }
+  if(!$('prxDlg').hidden){ if(e.key==='Escape') $('prxDlg').hidden = true; return; }
+  if(!$('colDlg').hidden){ if(e.key==='Escape') $('colDlg').hidden = true; return; }
+  if(!$('dspDlg').hidden){ if(e.key==='Escape') $('dspDlg').hidden = true; return; }
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if(mod && (k==='y' || (k==='z' && e.shiftKey))){ e.preventDefault(); redo(); return; }
+  if(mod && k==='z'){ e.preventDefault(); undo(); return; }
+  if(mod && k==='c' && rsel){ e.preventDefault(); rungCopy(false); return; }
+  if(mod && k==='x' && rsel){ e.preventDefault(); rungCopy(true); return; }
+  if(mod && k==='v' && clip){ e.preventDefault(); rungPaste(); return; }
+  if(e.key==='Escape' && rsel){ rsel = null; renderLadder(); return; }
+  if(rsel && (e.key==='Delete' || e.key==='Backspace')){ e.preventDefault(); rungDelete(); return; }
+  if(rsel && e.altKey && (e.key==='ArrowUp' || e.key==='ArrowDown')){ e.preventDefault(); rungMove(e.key==='ArrowUp' ? -1 : 1); return; }
+  if(!sel) return;
+  if(e.key==='Delete' || e.key==='Backspace'){
+    e.preventDefault();
+    const row = P.rows[sel.r]; if(!row) return;
+    const ro = P.rows[sel.r]; eraseAt(sel.r, sel.c);
+    afterMove(ro); commit();
+  }
+});
+$('bAddRow').onclick = () => { const s = selRungs(), at = s ? s.to + 1 : P.rows.length; P.rows.splice(at, 0, emptyRow()); fixLast(); const a = rungIndexAt(at); rsel = {a, b:a}; ranchor = a; sel = null; commit(); };
+$('bInsRow').onclick = rungInsert;
+$('bDelRow').onclick = rungDelete;
+$('bCopyR').onclick = () => rungCopy(false);
+$('bCutR').onclick = () => rungCopy(true);
+$('bPasteR').onclick = rungPaste;
+$('bUpR').onclick = () => rungMove(-1);
+$('bDownR').onclick = () => rungMove(1);
+$('bUndo').onclick = undo;
+$('bRedo').onclick = redo;
+
+
+
+
+/* 使われなくなった縦線と、空になった並列の行を片付ける */
+function linkNeeded(j, b){
+  const rows = P.rows, row = rows[j], n = rows.length;
+  if(j < n-1 && row.v[b-1]) return true;
+  if(b===COLS && row.coil) return true;
+  const A = new Set([0]);
+  rows[j-1].v.forEach((v,c) => { if(v) A.add(c+1); });
+  if(j < n-1) row.v.forEach((v,c) => { if(v) A.add(c+1); });
+  const pts = [...A].sort((a,b) => a-b), i = pts.indexOf(b);
+  const lo = i > 0 ? pts[i-1] : 0, hi = i < pts.length-1 ? pts[i+1] : COLS;
+  for(let c=lo;c<hi;c++) if(row.c[c]) return true;
+  return false;
+}
+/* 回路の1行目（主線）で、並列区間の部品がなくなったら、すぐ下の並列の部品を上に上げる */
+function promote(){
+  let changed = false;
+  for(const [st,en] of rungs()){
+    if(en === st) continue;
+    const r0 = P.rows[st], r1 = P.rows[st+1];
+    const A = [0]; r0.v.forEach((v,c) => { if(v && c < COLS-1) A.push(c+1); });
+    for(let k=0;k<A.length-1;k++){
+      const a = A[k], b = A[k+1];
+      const has0 = r0.c.slice(a,b).some(e => e && e.t!=='H');
+      const has1 = r1.c.slice(a,b).some(e => e && e.t!=='H');
+      if(has0 || !has1) continue;
+      let inner = false; for(let bd=a+1;bd<b;bd++) if(r1.v[bd-1]) inner = true;
+      if(inner) continue;
+      for(let c=a;c<b;c++){ r0.c[c] = r1.c[c]; r1.c[c] = null; }
+      changed = true;
+    }
+  }
+  return changed;
+}
+function tidy(){
+  tidyOnce();
+  for(let g=0; g<10 && promote(); g++) tidyOnce();
+}
+function tidyOnce(){
+  const rows = P.rows;
+  const branch = new Set(rows.filter((_,i) => i > 0 && !isMain(i) && !isResetRow(i)));
+  for(let guard=0, changed=true; changed && guard<50; guard++){
+    changed = false;
+    for(let j=rows.length-1;j>=1;j--){
+      const up = rows[j-1].v;
+      for(let c=0;c<COLS;c++) if(up[c] && !linkNeeded(j, c+1)){ up[c] = false; changed = true; }
+    }
+  }
+  for(let j=rows.length-1;j>=1;j--){
+    const row = rows[j];
+    if(!branch.has(row) || rows.length <= 1) continue;
+    if(row.coil || row.c.some(e => e && e.t!=='H')) continue;
+    const up = rows[j-1].v;
+    // 部品のない並列の行：縦線が通りぬけているだけなら、その行を消して上下をそのままつなぐ（上に詰める）
+    const passOnly = up.every((v,c) => !v || (j < rows.length-1 && row.v[c]));
+    if(!up.some(Boolean) && !row.v.some(Boolean)){ rows.splice(j, 1); }
+    else if(passOnly && j < rows.length-1){ rows[j-1].v = up.map((v,c) => v && row.v[c]); rows.splice(j, 1); }
+    else continue;
+    if(sel && sel.r >= j) sel.r = Math.max(0, sel.r - 1);
+  }
+  const last = rows[rows.length-1]; last.v = last.v.map(() => false);
+}
+/* (r,c) の部品に el を並列につなぐ。使った行番号を返す */
+function addParallel(r, c, el){
+  const rows = P.rows, isCoil = c===COLS, j = r + 1;
+  if(!isCoil) slideLinks(r, c+1);
+  const sameRung = rows[r].v.some(Boolean) && j < rows.length;
+  let ok = false;
+  if(sameRung){ const row = rows[j]; ok = isCoil ? !row.coil : (!row.c[c] && !wired(j)[c]); }
+  if(!ok){ const nr = emptyRow(); nr.v = rows[r].v.slice(); rows.splice(j, 0, nr); }
+  if(isCoil){ rows[r].v[COLS-1] = true; rows[j].coil = el; }
+  else { if(c > 0) rows[r].v[c-1] = true; rows[r].v[c] = true; rows[j].c[c] = el; }
+  return j;
+}
+/* 行 r の境目 b の右がただの線のとき、その先で上や下の行とつながっている縦線を境目 b まで寄せる。
+   （並列を足すと b に新しいつなぎ目ができ、b から先の線が「どこにもつながらない線」として消えてしまうのを防ぐ） */
+function slideLinks(r, b){
+  const rows = P.rows, row = rows[r], n = rows.length;
+  const emptyCells = (rw, x, y) => { for(let c=x;c<y;c++) if(rw.c[c] || coveredRow(rw, c)) return false; return true; };
+  if((r > 0 && rows[r-1].v[b-1]) || (r < n-1 && row.v[b-1])) return;   // b がもともとつなぎ目なら何もしない
+  const wr = wired(r);
+  for(let k=b+1;k<COLS;k++){
+    if(!wr[k-1]) return;                                       // 行 r の線が b から先へ続いていないとき
+    if(row.c[k-1] || coveredRow(row, k-1)) return;              // 部品があるところで終わり
+    const up = r > 0 && rows[r-1].v[k-1], dn = r < n-1 && row.v[k-1];
+    if(!up && !dn) continue;
+    // 相手の行も b〜k の間がただの線（主線、または同じ区間に部品のある並列の線）なら、つなぎ目を b に移しても同じ回路
+    // 動かしたあと、境目 k に別の縦線が残る行（主線以外）があると、b〜k の線が切れてしまうので動かさない
+    const anchorAt = i => (i > 0 && rows[i-1].v[k-1]) || (i < n-1 && rows[i].v[k-1]);
+    const tryMove = (top, other) => {
+      if(!emptyCells(rows[other], b, k) || !wired(other).slice(b, k).every(Boolean) || rows[top].v[b-1]) return;
+      rows[top].v[k-1] = false; rows[top].v[b-1] = true;
+      if([r, other].some(i => !isMain(i) && anchorAt(i))){ rows[top].v[k-1] = true; rows[top].v[b-1] = false; }
+    };
+    if(up && !dn) tryMove(r-1, r-1);
+    else if(dn && !up) tryMove(r, r+1);
+    return;
+  }
+}
+function coveredRow(rw, c){ for(let k=1;k<FBW && c-k>=0;k++) if(isFB(rw.c[c-k])) return true; return false; }
+/* ===== ドラッグで移動（部品の上なら並列、Ctrl/Alt でコピー、Shift で入れ替え） ===== */
+let drag = null, suppressClick = false;
+function svgPt(x, y){ const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function cellAt(x, y){
+  const n = P.rows.length;
+  if(y < TOP || y >= rowTop(n) + CH) return null;
+  let r = n; for(let i=0;i<n;i++) if(y < rowTop(i+1)){ r = i; break; }
+  if(x < LB) return null;
+  if(x < LB + COLS*CW) return {r, c:Math.floor((x - LB) / CW)};
+  if(x <= RB + 10) return {r, c:COLS};
+  return null;
+}
+function dropOk(t){
+  const d = drag; if(!t) return false; d.why = null;
+  const src = d.c===COLS ? P.rows[d.r].coil : P.rows[d.r].c[d.c];
+  if((d.c===COLS) !== (t.c===COLS)) return false;
+  if(t.r === P.rows.length) return !isFB(src) || t.c <= COLS-FBW;
+  { // 横線のないところ（並列の終わりより右）には置けない
+    const w = isFB(src) ? FBW : 1;
+    for(let k=0;k<w;k++) if(!placeable(t.r, Math.min(t.c+k, COLS))){ drag.why = NOPLACE; return false; }
+  }
+  if(t.c===COLS) return !isResetRow(t.r);
+  if(isFB(src)) return timerFits(t.r, t.c, {r:d.r, c:d.c});
+  const row = P.rows[t.r], cv = covered(t.r, t.c), te = row.c[t.c];
+  if(cv !== -1 || isFB(te)) return false;
+  if(te && te.t!=='H' && ctuCol(row) >= 0) return false;
+  return true;
+}
+function clearDropMarks(){ svg.querySelectorAll('.droptgt,.dropng').forEach(el => el.classList.remove('droptgt','dropng')); svg.querySelectorAll('.insg.act').forEach(el => el.classList.remove('act')); }
+function zoneAt(x, y){
+  const n = P.rows.length; let r = -1;
+  for(let i=0;i<n;i++) if(y >= rowTop(i) && y < rowTop(i+1)){ r = i; break; }
+  if(r < 0 || Math.abs(y - ycOf(r)) > 16) return null;
+  const b = Math.round((x - LB) / CW);
+  if(b < 0 || b > COLS-1) return null;
+  const X = b===0 ? LB + 10 : LB + b*CW;
+  if(Math.abs(x - X) > 11) return null;
+  return svg.querySelector(`.insg[data-ir="${r}"][data-ib="${b}"]`) ? {r, b} : null;
+}
+svg.addEventListener('pointerdown', e => {
+  if(e.button !== 0 || !$('dlg').hidden) return;
+  const h = e.target.closest('[data-r]'); if(!h) return;
+  const r = +h.dataset.r, c = +h.dataset.c, row = P.rows[r];
+  let cc = c;
+  if(c < COLS){ const cv = covered(r,c); if(cv===-2) return; if(cv >= 0) cc = cv; }
+  const el = cc===COLS ? row.coil : row.c[cc];
+  if(!el) return;
+  e.preventDefault();
+  drag = {r, c:cc, x0:e.clientX, y0:e.clientY, active:false};
+});
+window.addEventListener('pointermove', e => {
+  if(!drag) return;
+  if(!drag.active){
+    if(Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+    const g = document.getElementById(`e-${drag.r}-${drag.c}`);
+    if(!g){ drag = null; return; }
+    drag.active = true; drag.p0 = svgPt(drag.x0, drag.y0);
+    g.classList.add('dragsrc');
+    const gh = g.cloneNode(true); gh.removeAttribute('id'); gh.classList.remove('dragsrc'); gh.classList.add('ghost');
+    svg.appendChild(gh); drag.ghost = gh;
+    document.body.classList.add('dragging');
+  }
+  const p = svgPt(e.clientX, e.clientY);
+  drag.ghost.setAttribute('transform', `translate(${p.x - drag.p0.x},${p.y - drag.p0.y})`);
+  clearDropMarks();
+  const z = drag.c < COLS ? zoneAt(p.x, p.y) : null;
+  if(z){ const zg = svg.querySelector(`.insg[data-ir="${z.r}"][data-ib="${z.b}"]`); if(zg) zg.classList.add('act'); }
+  const t = z ? null : cellAt(p.x, p.y);
+  if(t && t.r < P.rows.length){
+    const rect = svg.querySelector(`rect.hit[data-r="${t.r}"][data-c="${t.c}"]`);
+    if(rect) rect.classList.add(dropOk(t) ? 'droptgt' : 'dropng');
+  }
+  const w = $('ladderWrap'), b = w.getBoundingClientRect();
+  if(e.clientY > b.bottom - 30) w.scrollTop += 12; else if(e.clientY < b.top + 30) w.scrollTop -= 12;
+});
+function endDrag(e, cancel){
+  const d = drag; drag = null;
+  document.body.classList.remove('dragging');
+  if(!d || !d.active) return;
+  suppressClick = true; setTimeout(() => { suppressClick = false; }, 400);
+  if(d.ghost) d.ghost.remove();
+  if(cancel){ renderLadder(); return; }
+  const p = svgPt(e.clientX, e.clientY);
+  const z = d.c < COLS ? zoneAt(p.x, p.y) : null;
+  if(z){
+    const copy = e.ctrlKey || e.altKey || e.metaKey, src = P.rows[d.r], el = src.c[d.c];
+    const moving = copy ? JSON.parse(JSON.stringify(el)) : el, w = isFB(el) ? FBW : 1;
+    if(!copy) src.c[d.c] = null;
+    if(!insertAt(z.r, z.b, w)){ if(!copy) src.c[d.c] = el; toast(FULL_MSG); renderLadder(); return; }
+    const dst = P.rows[z.r]; dst.c[z.b] = moving; for(let k=1;k<w;k++) dst.c[z.b+k] = null;
+    if(copy) tidy(); else afterMove(src, dst); sel = locate(moving) || {r:P.rows.indexOf(dst), c:z.b}; commit(); toast('割り込んで入れました');
+    return;
+  }
+  const t = cellAt(p.x, p.y);
+  drag = d; const ok = dropOk(t); drag = null;
+  if(!t){ renderLadder(); return; }
+  if(!ok){ toast(d.why || (d.c===COLS ? 'コイルは右端の列にだけ置けます' : 'ここには置けません')); d.why = null; renderLadder(); return; }
+  if(t.r===d.r && t.c===d.c){ renderLadder(); return; }
+  const copy = e.ctrlKey || e.altKey || e.metaKey;
+  if(t.r === P.rows.length) P.rows.push(emptyRow());
+  const src = P.rows[d.r], dst = P.rows[t.r];
+  const clone = o => o ? JSON.parse(JSON.stringify(o)) : o;
+  const srcEl = d.c===COLS ? src.coil : src.c[d.c];
+  if(isFB(srcEl)){
+    const el = copy ? clone(srcEl) : srcEl;
+    if(!copy) src.c[d.c] = null;
+    dst.c[t.c] = el; for(let k=1;k<FBW;k++) dst.c[t.c+k] = null;
+    if(copy) tidy(); else afterMove(src, dst); sel = locate(el) || {r:P.rows.indexOf(dst), c:t.c}; commit(); if(copy) toast('コピーしました');
+    return;
+  }
+  const tgtEl = t.c===COLS ? dst.coil : dst.c[t.c];
+  if(tgtEl && tgtEl.t!=='H' && !e.shiftKey){
+    const a = d.c===COLS ? src.coil : src.c[d.c];
+    const el = copy ? clone(a) : a;
+    if(!copy){ if(d.c===COLS) src.coil = null; else src.c[d.c] = null; }
+    const j = addParallel(t.r, t.c, el), placed = el;
+    if(copy) tidy(); else afterMove(src, dst);
+    sel = locate(placed, t.c===COLS) || {r:j, c:t.c};
+    commit(); toast('並列につなぎました（Shift を押しながらだと入れ替え）');
+    return;
+  }
+  if(d.c===COLS){ const a = src.coil, b = dst.coil; dst.coil = copy ? clone(a) : a; if(!copy) src.coil = b; }
+  else { const a = src.c[d.c], b = dst.c[t.c]; dst.c[t.c] = copy ? clone(a) : a; if(!copy) src.c[d.c] = b; }
+  const placed = d.c===COLS ? dst.coil : dst.c[t.c];
+  if(copy || d.c===COLS) tidy(); else afterMove(src, dst);
+  sel = locate(placed, d.c===COLS) || {r:t.r, c:t.c};
+  commit();
+  if(copy) toast('コピーしました');
+}
+window.addEventListener('pointerup', e => endDrag(e, false));
+window.addEventListener('pointercancel', e => endDrag(e, true));
+window.addEventListener('keydown', e => { if(e.key==='Escape' && drag && drag.active) endDrag(e, true); });
+
+/* ===== デバイス選択ダイアログ ===== */
+let dlgCleanup = null;
+function closeDlg(){ $('dlg').hidden = true; if(dlgCleanup) dlgCleanup(); dlgCleanup = null; }
+function devDialog(kind, cur, cb, opts={}){
+  let kk = kind; const editing = !!cur;
+  const types = ALLOWED[kind];
+  let selD = (cur && cur.d) || lastDev[kind] || (types[0]+'0');
+  if(!types.includes(selD[0])) selD = types[0]+'0';
+  let tab = selD[0];
+  const needP = ['TON','CTU','TIM','CNT'].includes(kind);
+  const isTime = kind==='TON' || kind==='TIM';
+  const used = usedDevices();
+  const isFbKind = ['TON','CTU','TIM','CNT'].includes(kind);
+  const defs = isFbKind ? fbDefs(cur) : {};
+  if(!cur && defs[selD]){ for(let i=0;i<COUNT[selD[0]];i++) if(!defs[selD[0]+i]){ selD = selD[0]+i; break; } }   // 新しく置くときは空いている番号を先にえらんでおく
+  const dupMsg = d => { const rs = defs[d]; if(!rs) return ''; const ns = [...new Set(rs.map(rungNo))]; return `${d} はすでに回路 ${ns.join('・')} で${d[0]==='T' ? 'タイマー' : 'カウンタ'}として使われています。同じ番号を2か所で使うと、正しく動きません。`; };
+  const setTitle = () => { $('dTitle').textContent = editing ? `${KIND_NAME[kk]}の設定` : `${KIND_NAME[kk]}：デバイスをえらぶ`; };
+  setTitle();
+  $('dKinds').hidden = !opts.kinds;
+  let ed = (cur && cur.ed) || '';
+  $('dEdge').hidden = !opts.kinds;
+  if(opts.kinds){
+    const drawE = () => $('dEdge').querySelectorAll('[data-ed]').forEach(b => b.classList.toggle('on', b.dataset.ed===ed));
+    drawE();
+    $('dEdge').onclick = e => { const b = e.target.closest('[data-ed]'); if(!b) return; ed = b.dataset.ed; drawE(); };
+  }
+  if(opts.kinds){
+    const drawK = () => { $('dKinds').innerHTML = opts.kinds.map(x => `<button data-kk="${x}" class="${x===kk?'on':''}">${iconOf(x)}${KIND_NAME[x]}</button>`).join(''); };
+    drawK();
+    $('dKinds').onclick = e => { const b = e.target.closest('[data-kk]'); if(!b) return; kk = b.dataset.kk; drawK(); setTitle(); };
+  }
+  $('dDel').hidden = !opts.onDelete; $('dPar').hidden = !opts.onParallel;
+  $('dPar').textContent = opts.parLabel || '下に並列で追加';
+  $('dDel').onclick = () => { closeDlg(); opts.onDelete(); };
+  $('dPar').onclick = () => { closeDlg(); opts.onParallel(); };
+  $('dPreset').hidden = !needP;
+  if(needP){
+    $('dPl').textContent = kind==='TIM' ? '設定時間 PT（秒）' : kind==='CNT' ? 'プリセット値 PV（回）' : isTime ? '設定時間（秒）' : '設定回数（回）';
+    $('dPv').step = '1';
+    $('dPv').min = isTime ? '0' : '1';
+    $('dPv').value = cur && cur.p!=null ? cur.p : (isTime ? 3 : 5);
+    $('dUnit').textContent = isTime ? '1秒ずつ増減（0.5 のような小数も入力できます）' : '1回ずつ増減';
+    const stepBy = k => {
+      const v = parseFloat($('dPv').value) || 0, min = isTime ? 1 : 1;
+      let n = Math.round((v + k) * 100) / 100;
+      if(n < min) n = (isTime && v > 0 && v < 1 && k > 0) ? 1 : (isTime && k < 0 && v > 1 ? 1 : min);
+      $('dPv').value = n;
+    };
+    $('dMinus').onclick = () => stepBy(-1);
+    $('dPlus').onclick = () => stepBy(1);
+  }
+  const okBase = needP || editing || opts.kinds;
+  $('dOk').hidden = !okBase;
+  const nameOk = d => !TEACHER && /^M\d+$/.test(d || '');   // 補助リレーは、選んだあとに名前もつけられる
+  let nameFor = null;
+  $('dRes').hidden = kind!=='CTU' && kind!=='CNT';
+  $('dRl').textContent = kind==='CNT' ? 'Reset（0に戻す変数）' : 'リセットに使う接点';
+  $('dTyp').hidden = kind!=='TIM';
+  $('dOutW').hidden = kind!=='TIM' && kind!=='CNT';
+  if(kind==='TIM' || kind==='CNT'){
+    $('dOl').textContent = kind==='TIM' ? 'ET（経過時間）→ 変数' : 'CV（現在値）→ 変数';
+    $('dOv').innerHTML = dvOptions(cur && cur.ov || '');
+  }
+  if(kind==='TIM'){
+    [...$('dTy').options].forEach(o => o.textContent = TIMER_DESC[o.value]);
+    $('dTy').value = (cur && cur.t) || lastDev.timerType || 'TON';
+  }
+  if(kind==='CTU' || kind==='CNT'){
+    let o = '<option value="">なし</option>';
+    for(const k of ['X','Y','M']) for(let i=0;i<COUNT[k];i++){ const d = k+i; o += `<option value="${d}">${d}${P.cm[d]?'　'+esc(P.cm[d]):''}</option>`; }
+    $('dRv').innerHTML = o; $('dRv').value = (cur && cur.rd) || (kind==='CNT' && !cur ? (lastDev.ctuReset||'') : '');
+  }
+  function draw(){
+    $('dTabs').innerHTML = types.length>1 ? types.map(t => `<button data-t="${t}" class="${t===tab?'on':''}">${TN[t]}</button>`).join('') : '';
+    let h = '';
+    for(let i=0;i<COUNT[tab];i++){
+      const d = tab+i;
+      h += `<button class="chip${d===selD?' sel':''}${used.has(d)?' used':''}${defs[d]?' dup':''}" data-d="${d}"><b>${d}</b><span>${defs[d] ? '使用中' : esc(P.cm[d]||'')}</span></button>`;
+    }
+    $('dChips').innerHTML = h;
+    const m = dupMsg(selD); $('dDup').hidden = !m; $('dDup').textContent = m ? '⚠ ' + m : '';
+    const on = nameOk(selD) && tab === selD[0];
+    $('dNameRow').hidden = !on; $('dOk').hidden = !(okBase || on);
+    if(on && nameFor !== selD){ nameFor = selD; $('dNameL').textContent = selD + ' の名前'; $('dName').value = P.cm[selD] || ''; }
+  }
+  function finish(){
+    if(defs[selD] && !confirm(dupMsg(selD) + '\n\nこのまま使いますか？')) return;
+    let p;
+    if(needP){
+      p = parseFloat($('dPv').value);
+      if(!(p > 0)){ toast('設定値を入れてください'); return; }
+      if(isTime) p = Math.round(p*100)/100;
+      else p = Math.min(32767, Math.max(1, Math.round(p)));
+    }
+    let opt = undefined;
+    if(kind==='CTU' || kind==='CNT'){ opt = $('dRv').value || null; if(kind==='CNT') lastDev.ctuReset = opt || ''; }
+    if(kind==='TIM'){ opt = $('dTy').value; lastDev.timerType = opt; }
+    const ov = (kind==='TIM' || kind==='CNT') ? ($('dOv').value || null) : undefined;
+    if(nameOk(selD) && !$('dNameRow').hidden){
+      const nm = $('dName').value.trim();
+      if(nm !== (P.cm[selD] || '')){ if(nm) P.cm[selD] = nm; else delete P.cm[selD]; save(); renderSide(); renderLadder(); }
+    }
+    lastDev[kind] = selD; closeDlg(); cb(selD, p, opt, kk, ov, opts.kinds ? (ed || null) : undefined);
+  }
+  const onTabs = e => { const b = e.target.closest('[data-t]'); if(!b) return; tab = b.dataset.t; draw(); };
+  const onChips = e => { const b = e.target.closest('[data-d]'); if(!b) return; selD = b.dataset.d; if(!needP && !nameOk(selD)) finish(); else { draw(); if(nameOk(selD)) setTimeout(() => { $('dName').focus(); $('dName').select(); }, 20); } };
+  $('dTabs').addEventListener('click', onTabs);
+  $('dChips').addEventListener('click', onChips);
+  $('dOk').onclick = finish;
+  $('dCancel').onclick = closeDlg;
+  const onKey = e => { if(e.key==='Enter' && !e.isComposing && (needP || e.target.id==='dName')) finish(); };
+  const onName = () => { const c = $('dChips').querySelector(`.chip[data-d="${selD}"] span`); if(c && !defs[selD]) c.textContent = $('dName').value; };
+  $('dPv').addEventListener('keydown', onKey); $('dName').addEventListener('keydown', onKey); $('dName').addEventListener('input', onName);
+  dlgCleanup = () => { $('dTabs').removeEventListener('click', onTabs); $('dChips').removeEventListener('click', onChips); $('dPv').removeEventListener('keydown', onKey); $('dName').removeEventListener('keydown', onKey); $('dName').removeEventListener('input', onName); };
+  draw();
+  $('dlg').hidden = false;
+  if(needP) setTimeout(()=>$('dPv').focus(), 30);
+}
+$('dlg').addEventListener('click', e => { if(e.target.id==='dlg') closeDlg(); });
+
+/* ===== サイドパネル：デバイス ===== */
+function renderSide(){
+  if(locked()){ renderSideLocked(); return; }
+  let h = '';
+  if(TEACHER) h += `<div class="tbox"><b>先生モード</b>${CFG ? `（${esc(CFG_NAME)} を読み込み済み）` : CFG_ERR ? `<br><span style="color:var(--danger);font-weight:700">⚠ ${esc(CFG_ERR)}</span>` : `（${esc(CFG_NAME)} はまだありません）`}<br>ここで設定して「config.json を書き出す」を押し、できたファイルを ladder.html と同じフォルダに置くと、学生の画面ではこの設定が固定されます。<div style="margin-top:6px"><button id="bExport" class="btn sm primary">config.json を書き出す</button></div></div>`;
+  else h += `<div class="fld"><button id="bExport" class="btn sm">この設定を config.json に書き出す（先生用）</button></div>`;
+  h += `<div class="fld"><label for="sBoard">ボード</label><select id="sBoard">${Object.entries(BOARDS).map(([k,b])=>`<option value="${k}"${k===P.board?' selected':''}>${esc(b.name)}</option>`).join('')}</select>
+  <button id="bPreset" class="btn sm">ピンを初期設定に戻す</button></div>`;
+  h += `<h4>入力 X</h4><table class="io"><tr><th></th><th>ピン</th><th>プル</th><th>反転</th><th>名前</th></tr>`;
+  for(let i=0;i<COUNT.X;i++){
+    const io = P.io.X[i], d = 'X'+i;
+    h += `<tr><td>${d}</td><td><input class="pin" type="text" data-k="X" data-i="${i}" data-f="pin" value="${esc(io.pin)}"></td>
+      <td><select data-k="X" data-i="${i}" data-f="pull">${[['up','上げ'],['down','下げ'],['none','なし']].map(([v,l])=>`<option value="${v}"${io.pull===v?' selected':''}>${l}</option>`).join('')}</select></td>
+      <td><input type="checkbox" data-k="X" data-i="${i}" data-f="inv"${io.inv?' checked':''}></td>
+      <td><input type="text" data-cm="${d}" value="${esc(P.cm[d]||'')}"></td></tr>`;
+  }
+  h += `</table><p class="note">プル「上げ」＋反転あり：スイッチをピンと GND の間につなぐだけで「押すと ON」になります（抵抗不要）。<br>プル「下げ」＋反転なし：スイッチを 3.3V 側につなぐ場合。</p>`;
+  h += `<h4>出力 Y</h4><table class="io"><tr><th></th><th>ピン</th><th>出し方</th><th>名前</th></tr>`;
+  for(let i=0;i<COUNT.Y;i++){
+    const io = P.io.Y[i], d = 'Y'+i, m = yMode(io);
+    const opt = (v,l) => `<option value="${v}"${m===v?' selected':''}>${l}</option>`;
+    let set = '';
+    if(m==='pwm') set = `<input class="pin" style="width:46px" type="number" min="1" max="100" data-k="Y" data-i="${i}" data-f="duty" value="${esc(io.duty||50)}">%`;
+    if(m==='servo') set = `<span style="white-space:nowrap">OFF<input class="pin" style="width:46px" type="number" min="0" max="180" data-k="Y" data-i="${i}" data-f="a0" value="${esc(io.a0 ?? 0)}">° ON<input class="pin" style="width:46px" type="number" min="0" max="180" data-k="Y" data-i="${i}" data-f="a1" value="${esc(io.a1 ?? 180)}">°</span>`;
+    h += `<tr><td>${d}</td><td><input class="pin" type="text" data-k="Y" data-i="${i}" data-f="pin" value="${esc(io.pin)}"></td>
+      <td><select data-k="Y" data-i="${i}" data-f="mode">${opt('', 'ON/OFF')}${opt('pwm', 'PWM')}${opt('servo', 'サーボ')}</select></td>
+      <td><input type="text" data-cm="${d}" value="${esc(P.cm[d]||'')}"></td></tr>` + (set ? `<tr class="sub"><td></td><td colspan="3">${m==='pwm' ? 'ON のとき ' : ''}${set}</td></tr>` : '');
+  }
+  h += `</table><p class="note">ピンは GPIO 番号で入力します（Pico W の本体LEDは <code>LED</code>）。空欄の Y は内部だけで使われます。<br>
+    <b>PWM</b>：コイルが ON のとき、設定した割合の PWM（1kHz）を出します。モーターの速さを落とすときに使います。<br>
+    <b>サーボ</b>：コイルが OFF のとき「OFF」の角度、ON のとき「ON」の角度に動きます（50Hz・0.5〜2.5ms）。Maker Pi RP2040 のサーボ端子は GP12〜GP15 です。</p>`;
+  const DD = P.io.D;
+  h += `<h4>I2C（表示器 DSP・近接センサ）</h4><table class="io"><tr><th>SDA</th><th>SCL</th><th>アドレス</th><th>180°回転</th></tr>
+    <tr><td style="width:auto"><input class="pin" type="text" data-k="D" data-f="sda" value="${esc(DD.sda)}"></td><td><input class="pin" type="text" data-k="D" data-f="scl" value="${esc(DD.scl)}"></td>
+    <td><select data-k="D" data-f="addr"><option value="3C"${DD.addr!=='3D'?' selected':''}>0x3C</option><option value="3D"${DD.addr==='3D'?' selected':''}>0x3D</option></select></td><td><input type="checkbox" data-k="D" data-f="rot"${DD.rot!==false?' checked':''}></td></tr></table>
+    <p class="note">アドレス・180°回転は表示器（DSP）の設定です。近接センサ（APDS-9960, 0x39）も同じ SDA・SCL につなげます。使うブロックがあるときだけ動かし、つながっていなくてもラダーはそのまま動きます。</p>`;
+  h += colRefHtml(false);
+  for(const k of (TEACHER ? ['T','C','D'] : ['M','T','C','D'])){   // 先生モードでは M の名前はつけない（学生がつける）
+    h += `<details${k==='M'?'':' open'}><summary>${TN[k]} の名前</summary><table class="io">`;
+    for(let i=0;i<COUNT[k];i++){ const d = k+i; h += `<tr><td>${d}</td><td><input type="text" data-cm="${d}" value="${esc(P.cm[d]||'')}"></td></tr>`; }
+    h += `</table></details>`;
+  }
+  $('pane-dev').innerHTML = h;
+  $('bExport').onclick = exportConfig;
+  if($('bColClr')) $('bColClr').onclick = () => { if(!confirm('色センサの見本をすべて消しますか？')) return; delete P.io.col; save(); renderSide(); renderLadder(); renderCode(); };
+  $('sBoard').onchange = e => { P.board = e.target.value; save(); toast('「ピンを初期設定に戻す」でこのボードのピン配置になります'); };
+  $('bPreset').onclick = () => {
+    if(!confirm(`${BOARDS[P.board].name} の初期設定にピンと X/Y の名前を戻しますか？`)) return;
+    applyBoard(P.board); save(); renderSide(); commit();
+  };
+}
+$('pane-dev').addEventListener('change', e => {
+  const t = e.target;
+  if(locked()){ if(/^M\d+$/.test(t.dataset.cm || '')){ P.cm[t.dataset.cm] = t.value.trim(); commit(); } return; }
+  if(t.dataset.cm){ P.cm[t.dataset.cm] = t.value.trim(); commit(); return; }
+  if(t.dataset.k==='D'){ P.io.D[t.dataset.f] = t.dataset.f==='rot' ? t.checked : t.value.trim(); save(); renderCode(); return; }
+  if(t.dataset.k){
+    const io = P.io[t.dataset.k][+t.dataset.i];
+    if(t.dataset.f==='inv') io.inv = t.checked;
+    else if(t.dataset.f==='duty'){ const v = Math.round(Number(t.value)); io.duty = Math.max(1, Math.min(100, v || 50)); t.value = io.duty; }
+    else if(t.dataset.f==='a0' || t.dataset.f==='a1'){ const v = Math.round(Number(t.value)); io[t.dataset.f] = Math.max(0, Math.min(180, isNaN(v) ? 0 : v)); t.value = io[t.dataset.f]; }
+    else if(t.dataset.f==='mode'){ io.mode = t.value || null; if(io.mode==='pwm' && !io.duty) io.duty = 50; if(io.mode==='servo'){ io.a0 = io.a0 ?? 0; io.a1 = io.a1 ?? 180; } save(); renderCode(); renderSide(); return; }
+    else io[t.dataset.f] = t.value.trim();
+    save(); renderCode();
+  }
+});
+$('sideTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); });
+function colRefHtml(ro){
+  const col = P.io.col || {};
+  const rows = [['R','赤','#dc2626'], ['G','緑','#16a34a'], ['B','青','#2563eb'], ['N','なし（背景）','#64748b']].filter(([k]) => col[k])
+    .map(([k,l,cl]) => `<tr><td style="color:${cl};font-weight:700;width:auto">${l}</td><td>${col[k].map(esc).join(' / ')}</td></tr>`).join('');
+  return `<h4>色センサの見本</h4>` + (rows ? `<table class="io${ro?' ro':''}"><tr><th></th><th>R / G / B</th></tr>${rows}</table>` : '') +
+    (ro ? '' : `<p class="note">${rows ? '' : 'まだ見本はありません。'}色センサブロックの設定画面で登録します（ここには一覧だけ出ます）。${rows ? '<button id="bColClr" class="btn sm">見本をすべて消す</button>' : ''}</p>`);
+}
+function renderSideLocked(){
+  const B = BOARDS[P.board];
+  let h = CFG_ERR ? `<div class="tbox" style="background:#fef2f2;border-color:#fecaca">⚠ 設定ファイルを読み込めませんでした。先生に知らせてください。<br><span class="note" style="margin:0">${esc(CFG_ERR)}</span></div>` : '';
+  h += `<div class="tbox">🔒 この設定は先生が管理しています。<br><span class="note" style="margin:0">ボード：${esc(B ? B.name : P.board)}</span></div>`;
+  const pre = P.board==='esp32' ? 'IO' : 'GP';
+  h += `<h4>入力 X</h4><table class="io ro"><tr><th></th><th>名前</th><th>ピン</th></tr>`;
+  for(let i=0;i<COUNT.X;i++){ const io = P.io.X[i], d = 'X'+i; h += `<tr><td>${d}</td><td>${esc(P.cm[d]||'')}</td><td class="pinc">${io.pin ? (/^\d+$/.test(io.pin) ? pre : '')+esc(io.pin) : '—'}</td></tr>`; }
+  h += `</table><h4>出力 Y</h4><table class="io ro"><tr><th></th><th>名前</th><th>ピン</th></tr>`;
+  for(let i=0;i<COUNT.Y;i++){ const io = P.io.Y[i], d = 'Y'+i; h += `<tr><td>${d}</td><td>${esc(P.cm[d]||'')}</td><td class="pinc">${io.pin ? (/^\d+$/.test(io.pin) ? pre : '')+esc(io.pin) : '—'}${yMode(io)==='pwm' ? '<br>PWM ' + esc(io.duty||50) + '%' : yMode(io)==='servo' ? `<br>サーボ ${esc(io.a0 ?? 0)}°→${esc(io.a1 ?? 180)}°` : ''}</td></tr>`; }
+  h += `</table>`;
+  if(P.io.D) h += `<h4>表示器（DSP）</h4><table class="io ro"><tr><td style="width:auto">SDA ${esc(pre+P.io.D.sda)}　SCL ${esc(pre+P.io.D.scl)}　0x${esc(P.io.D.addr||'3C')}${P.io.D.rot!==false?'　180°回転':''}</td></tr></table>`;
+  if(colRefN()) h += colRefHtml(true);
+  h += `<details open><summary>${TN.M} の名前（自分でつけられます）</summary><table class="io">`;
+  for(let i=0;i<COUNT.M;i++){ const d = 'M'+i; h += `<tr><td>${d}</td><td><input type="text" data-cm="${d}" value="${esc(P.cm[d]||'')}" placeholder="例：自己保持"></td></tr>`; }
+  h += `</table></details>`;
+  for(const k of ['T','C','D']){
+    const named = []; for(let i=0;i<COUNT[k];i++){ const d = k+i; if(P.cm[d]) named.push(`<tr><td>${d}</td><td>${esc(P.cm[d])}</td></tr>`); }
+    if(named.length) h += `<h4>${TN[k]}</h4><table class="io ro">${named.join('')}</table>`;
+  }
+  $('pane-dev').innerHTML = h;
+}
+function showTab(t){
+  document.querySelectorAll('#sideTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id==='pane-'+t));
+}
+
+/* ===== MicroPython コード生成 ===== */
+function py(v){
+  if(v===null || v===undefined) return 'None';
+  if(Array.isArray(v)) return '[' + v.map(py).join(',') + ']';
+  if(typeof v==='number') return String(v);
+  if(typeof v==='boolean') return v ? '1' : '0';
+  return JSON.stringify(String(v));
+}
+function pinVal(s){ s = String(s||'').trim(); if(/^\d+$/.test(s)) return +s; return s.replace(/[^A-Za-z0-9_]/g,''); }
+const RUNTIME = `
+X = [0]*NX; Y = [0]*NY; M = [0]*NM; T = [0]*NT; C = [0]*NC; DV = [0]*ND
+TS = [None]*NT; TQ = [0]*NT; TPV = [0]*NT; CV = [0]*NC; CP = [0]*NC; EP = [0]*NE
+D = {'X': X, 'Y': Y, 'M': M, 'T': T, 'C': C, 'D': DV}
+XI = []
+YO = []
+for i in range(NX):
+    c = XC[i]
+    if c:
+        if c[1] == 1:
+            p = Pin(c[0], Pin.IN, Pin.PULL_UP)
+        elif c[1] == 2:
+            p = Pin(c[0], Pin.IN, Pin.PULL_DOWN)
+        else:
+            p = Pin(c[0], Pin.IN)
+        XI.append((i, p, c[2]))
+for i in range(NY):
+    if YC[i] is not None:
+        if YD[i]:
+            from machine import PWM
+            pw = PWM(Pin(YC[i]))
+            pw.freq(YD[i][0])
+            pw.duty_u16(YD[i][2])
+            YO.append((i, pw, YD[i]))
+        else:
+            YO.append((i, Pin(YC[i], Pin.OUT, value=0), 0))
+LY = [None] * NY
+
+def coil(e, p):
+    k = e[0]
+    if k == 15:
+        if p:
+            DL.append((e[1], e[2], e[3], fmt(e[4])))
+        return
+    a = D[e[1]]; n = e[2]
+    if k == 10:
+        a[n] = 1 if p else 0
+    elif k == 11:
+        if p:
+            a[n] = 1
+    elif k == 12:
+        if p:
+            a[n] = 0
+            if e[1] == 'C':
+                CV[n] = 0
+            elif e[1] == 'T':
+                TS[n] = None
+    elif k == 13:
+        if p:
+            if TS[n] is None:
+                TS[n] = time.ticks_ms()
+            T[n] = 1 if time.ticks_diff(time.ticks_ms(), TS[n]) >= e[3] else 0
+        else:
+            TS[n] = None
+            T[n] = 0
+    elif k == 14:
+        if e[4] and D[e[4]][e[5]]:
+            CV[n] = 0
+        elif p and not CP[n] and CV[n] < e[3]:
+            CV[n] += 1
+        CP[n] = 1 if p else 0
+        C[n] = 1 if CV[n] >= e[3] else 0
+
+def fv(v):
+    if isinstance(v, float):
+        return '%.1f' % v
+    return str(v)
+
+def fb(e, x):
+    k = e[0]
+    if k == 28:
+        rr = gg = bb = 0
+        if x:
+            c, r, g, b = ap_color()
+            if e[1]:
+                DV[e[2]] = c
+                DV[e[2] + 1] = r
+                DV[e[2] + 2] = g
+                DV[e[2] + 3] = b
+            m = max(r, g, b)
+            if c >= e[3] and m > 0 and len(e) > 10 and e[10]:
+                s = r + g + b
+                best = 9.0
+                bi = -1
+                for q in e[10]:
+                    dd = (r / s - q[1]) ** 2 + (g / s - q[2]) ** 2 + (b / s - q[3]) ** 2
+                    if dd < best:
+                        best = dd
+                        bi = q[0]
+                if bi == 0:
+                    rr = 1
+                elif bi == 1:
+                    gg = 1
+                elif bi == 2:
+                    bb = 1
+            elif c >= e[3] and m > 0:
+                if r == m:
+                    rr = 1
+                elif g == m:
+                    gg = 1
+                else:
+                    bb = 1
+        if e[4]:
+            D[e[4]][e[5]] = rr
+        if e[6]:
+            D[e[6]][e[7]] = gg
+        if e[8]:
+            D[e[8]][e[9]] = bb
+        return 1 if x else 0
+    if k == 27:
+        if not x:
+            return 0
+        v = ap_read(e[4])
+        if e[1]:
+            DV[e[2]] = v
+        return 1 if v >= e[3] else 0
+    if k == 26:
+        if x:
+            v = ''
+            if e[5]:
+                v = fv(DV[e[6]])
+                if e[7] and len(v) < e[7]:
+                    v = ('0' if e[8] else ' ') * (e[7] - len(v)) + v
+            DL.append((e[1], e[2], e[3], e[4] + v + e[9]))
+        return 1 if x else 0
+    n = e[2]; t = time.ticks_ms()
+    if k < 25:
+        TPV[n] = e[3]
+    if k == 25:
+        if e[4] and D[e[4]][e[5]]:
+            CV[n] = 0
+        elif x and not CP[n]:
+            if CV[n] < e[3]:
+                CV[n] += 1
+        CP[n] = 1 if x else 0
+        C[n] = 1 if CV[n] >= e[3] else 0
+        if len(e) > 6 and e[6]:
+            DV[e[7]] = CV[n]
+        return C[n]
+    if k == 20:
+        if x:
+            if TS[n] is None:
+                TS[n] = t
+            T[n] = 1 if time.ticks_diff(t, TS[n]) >= e[3] else 0
+        else:
+            TS[n] = None
+            T[n] = 0
+    elif k == 21:
+        if x:
+            TS[n] = None
+            T[n] = 1
+        elif T[n]:
+            if TS[n] is None:
+                TS[n] = t
+            if time.ticks_diff(t, TS[n]) >= e[3]:
+                T[n] = 0
+                TS[n] = None
+    elif k == 22:
+        if TS[n] is None:
+            if x and not TQ[n]:
+                TS[n] = t
+                T[n] = 1
+        elif time.ticks_diff(t, TS[n]) >= e[3]:
+            T[n] = 0
+            TS[n] = None
+        TQ[n] = 1 if x else 0
+    if len(e) > 4 and e[4]:
+        ms = 0 if TS[n] is None else time.ticks_diff(time.ticks_ms(), TS[n])
+        if ms > e[3]:
+            ms = e[3]
+        DV[e[5]] = (ms // 100) / 10
+    return T[n]
+
+def rung(rows, links):
+    n = len(rows)
+    nd = [1] * n
+    for b in range(W):
+        for i in range(n):
+            e = rows[i][b]
+            if e is None:
+                nd[i] = 0
+            elif e[0] >= 20:
+                nd[i] = fb(e, nd[i])
+            elif 4 <= e[0] <= 7:
+                v = 1 if D[e[1]][e[2]] else 0
+                pv = EP[e[3]]
+                EP[e[3]] = v
+                pulse = (v and not pv) if e[0] in (4, 6) else (pv and not v)
+                if e[0] >= 6:
+                    pulse = not pulse
+                if not pulse:
+                    nd[i] = 0
+            elif nd[i]:
+                if e[0] == 1:
+                    nd[i] = 1 if D[e[1]][e[2]] else 0
+                elif e[0] == 2:
+                    nd[i] = 0 if D[e[1]][e[2]] else 1
+        i = 0
+        while i < n:
+            j = i
+            v = nd[i]
+            while j < n - 1 and (b + 1) in links[j]:
+                j += 1
+                if nd[j]:
+                    v = 1
+            if j > i:
+                for k in range(i, j + 1):
+                    nd[k] = v
+            i = j + 1
+    for i in range(n):
+        e = rows[i][W]
+        if e:
+            coil(e, nd[i])
+
+# ---- OLED (SSD1306) ----
+DL = []
+LK = None
+OL = None
+class OLED:
+    def __init__(s, i2c, addr):
+        import framebuf
+        s.i2c = i2c
+        s.a = addr
+        s.buf = bytearray(1024)
+        s.fb = framebuf.FrameBuffer(s.buf, 128, 64, framebuf.MONO_VLSB)
+        s.tb = bytearray(8)
+        s.tf = framebuf.FrameBuffer(s.tb, 8, 8, framebuf.MONO_VLSB)
+        rot = len(DS) > 4 and DS[4]
+        for c in (0xae, 0x20, 0x00, 0x40, 0xa0 if rot else 0xa1, 0xa8, 63, 0xc0 if rot else 0xc8, 0xd3, 0, 0xda, 0x12,
+                  0xd5, 0x80, 0xd9, 0xf1, 0xdb, 0x30, 0x81, 0xff, 0xa4, 0xa6, 0x8d, 0x14, 0xaf):
+            s.cmd(c)
+        s.show()
+    def cmd(s, c):
+        s.i2c.writeto(s.a, bytes((0x80, c)))
+    def show(s):
+        for c in (0x21, 0, 127, 0x22, 0, 7):
+            s.cmd(c)
+        s.i2c.writeto(s.a, b'\\x40' + s.buf)
+    def text(s, t, x, y, n):
+        if n == 1:
+            s.fb.text(t, x, y, 1)
+            return
+        for ch in t:
+            s.tf.fill(0)
+            s.tf.text(ch, 0, 0, 1)
+            for i in range(8):
+                for j in range(8):
+                    if s.tf.pixel(i, j):
+                        s.fb.fill_rect(x + i * n, y + j * n, n, n, 1)
+            x += 8 * n
+I2CB = None
+if IB:
+    try:
+        from machine import I2C
+        try:
+            I2CB = I2C(IB[2], sda=Pin(IB[0]), scl=Pin(IB[1]), freq=400000)
+        except Exception:
+            from machine import SoftI2C
+            I2CB = SoftI2C(sda=Pin(IB[0]), scl=Pin(IB[1]), freq=400000)
+        print('I2C devices:', [hex(a) for a in I2CB.scan()])
+    except Exception as ex:
+        print('I2C error:', ex)
+if DS and I2CB:
+    try:
+        OL = OLED(I2CB, DS[2])
+    except Exception as ex:
+        print('OLED not found:', ex)
+        OL = None
+
+# ---- APDS-9960 proximity ----
+APA = 0x39
+AP = None
+APV = 0
+APT = 0
+APE = False
+def ap_init(gain):
+    global AP
+    try:
+        w = I2CB.writeto_mem
+        w(APA, 0x80, b'\\x00')
+        w(APA, 0x8E, b'\\x87')
+        w(APA, 0x81, b'\\xdb')
+        w(APA, 0x8F, bytes((((gain & 3) << 2) | 1,)))
+        w(APA, 0x90, b'\\x01')
+        w(APA, 0x9D, b'\\x00')
+        w(APA, 0x9E, b'\\x00')
+        w(APA, 0x80, b'\\x07' if APC else b'\\x05')
+        AP = True
+        r = I2CB.readfrom_mem
+        print('APDS9960 ok: ID=0x%02x ENABLE=0x%02x CONTROL=0x%02x' % (r(APA, 0x92, 1)[0], r(APA, 0x80, 1)[0], r(APA, 0x8F, 1)[0]))
+    except Exception as ex:
+        print('APDS9960 not found:', ex)
+        AP = False
+
+def ap_read(gain):
+    global APV, APT
+    if AP is None:
+        if I2CB is None:
+            return 0
+        ap_init(gain)
+    if not AP:
+        return 0
+    t = time.ticks_ms()
+    if time.ticks_diff(t, APT) >= 10:
+        APT = t
+        try:
+            APV = I2CB.readfrom_mem(APA, 0x9C, 1)[0]
+        except Exception as ex:
+            global APE
+            if not APE:
+                print('APDS9960 read error:', ex)
+                APE = True
+    return APV
+
+APCV = (0, 0, 0, 0)
+APCT = 0
+def ap_color():
+    global APCV, APCT
+    if AP is None and I2CB is not None:
+        ap_init(APG or 2)
+    if not AP:
+        return APCV
+    t = time.ticks_ms()
+    if time.ticks_diff(t, APCT) >= 50:
+        APCT = t
+        try:
+            b = I2CB.readfrom_mem(APA, 0x94, 8)
+            APCV = (b[0] | b[1] << 8, b[2] | b[3] << 8, b[4] | b[5] << 8, b[6] | b[7] << 8)
+        except Exception:
+            pass
+    return APCV
+
+if APG is not None:
+    if I2CB is None:
+        print('APDS9960: I2C not ready')
+    else:
+        ap_init(APG)
+        if AP:
+            time.sleep_ms(20)
+            try:
+                print('APDS9960 first value:', I2CB.readfrom_mem(APA, 0x9C, 1)[0])
+            except Exception as ex:
+                print('APDS9960 read error:', ex)
+
+def fmt(parts):
+    s = ''
+    for q in parts:
+        if isinstance(q, str):
+            s += q
+            continue
+        t = q[0]; n = q[1]
+        if t == 'C':
+            v = str(CV[n])
+        elif t == 'D':
+            v = fv(DV[n])
+        elif t == 'T':
+            ms = 0 if TS[n] is None else time.ticks_diff(time.ticks_ms(), TS[n])
+            if TPV[n] and ms > TPV[n]:
+                ms = TPV[n]
+            v = '%d.%d' % (ms // 1000, (ms // 100) % 10)
+        else:
+            v = 'ON' if D[t][n] else 'OFF'
+        if q[2] and len(v) < q[2]:
+            v = ('0' if q[3] else ' ') * (q[2] - len(v)) + v
+        s += v
+    return s
+
+def oled():
+    global LK
+    key = list(DL)
+    if key == LK:
+        return
+    LK = key
+    OL.fb.fill(0)
+    for row, n, al, txt in key:
+        w = len(txt) * 8 * n
+        x = 0 if al == 0 else ((128 - w) // 2 if al == 1 else 128 - w)
+        OL.text(txt, x, row * 8, n)
+    try:
+        OL.show()
+    except Exception:
+        pass
+
+def pk(a):
+    v = 0
+    for i in range(len(a)):
+        if a[i]:
+            v |= 1 << i
+    return v
+
+def mon():
+    t = time.ticks_ms()
+    tv = []
+    for i in range(NT):
+        tv.append(0 if TS[i] is None else time.ticks_diff(t, TS[i]) // 100)
+    print('@%x,%x,%x,%x,%x|%s|%s|%s' % (pk(X), pk(Y), pk(M), pk(T), pk(C),
+          ','.join([str(v) for v in CV]), ','.join([str(v) for v in tv]), ','.join([fv(v) for v in DV])))
+
+lt = time.ticks_ms()
+try:
+    while True:
+        for i, p, inv in XI:
+            v = p.value()
+            X[i] = (1 - v) if inv else v
+        DL.clear()
+        for r in P:
+            rung(r[0], r[1])
+        for i, p, du in YO:
+            if Y[i] != LY[i]:
+                LY[i] = Y[i]
+                if du:
+                    p.duty_u16(du[1] if Y[i] else du[2])
+                else:
+                    p.value(Y[i])
+        if OL:
+            oled()
+        if time.ticks_diff(time.ticks_ms(), lt) >= 150:
+            lt = time.ticks_ms()
+            mon()
+        time.sleep_ms(2)
+except KeyboardInterrupt:
+    pass
+finally:
+    for i, p, du in YO:
+        if du:
+            p.duty_u16(0)
+        else:
+            p.value(0)
+    if OL:
+        try:
+            OL.fb.fill(0)
+            OL.show()
+        except Exception:
+            pass
+    print('STOPPED')
+`;
+function genCode(){
+  const errs = [], warns = [];
+  const rows = P.rows, used = new Set(), outCnt = {}, tonCnt = {}, ctuCnt = {};
+  let hasDsp = false, hasPrx = false, hasCol = false, prxGain = 2, nEdge = 0;
+  const rungs = []; let cur = [];
+  rows.forEach((row,i) => { cur.push(i); const linked = i < rows.length-1 && linkedDown(i); if(!linked){ rungs.push(cur); cur = []; } });
+  if(cur.length) rungs.push(cur);
+  const prog = [];
+  rungs.forEach((idxs,k) => {
+    const hasCoil = idxs.some(i => rows[i].coil || rows[i].c.some(isFB));
+    const hasAny = idxs.some(i => rows[i].c.some(Boolean));
+    if(!hasCoil){ if(hasAny) warns.push(`回路${k+1}：コイルがないので何も動きません`); return; }
+    const rr = [], ll = [];
+    idxs.forEach((i,ii) => {
+      const row = rows[i], enc = [], wr = wired(i);
+      for(let c=0;c<COLS;c++){
+        const e = row.c[c];
+        if(!e) enc.push(wr[c] ? [3] : null);
+        else if(e.t==='H') enc.push([3]);
+        else if(e.t==='COL'){
+          hasCol = true;
+          const ref = d => d ? [d[0], +d.slice(1)] : [null, 0];
+          [e.r, e.g, e.b].forEach(d => { if(d) used.add(d); });
+          if(e.dv) for(let q=0;q<4;q++) used.add('D' + (+e.dv.slice(1) + q));
+          const refs = [];
+          [['R',0],['G',1],['B',2],['N',3]].forEach(([k,ix]) => { const v = (P.io.col||{})[k]; if(v && v.length===3){ const sm = v[0]+v[1]+v[2]; if(sm > 0) refs.push([ix, +(v[0]/sm).toFixed(4), +(v[1]/sm).toFixed(4), +(v[2]/sm).toFixed(4)]); } });
+          enc.push([28, e.dv ? 'D' : null, e.dv ? +e.dv.slice(1) : 0, Math.max(0, Math.round(Number(e.th)||0)), ...ref(e.r), ...ref(e.g), ...ref(e.b), refs.length >= 2 ? refs : null]);
+        }
+        else if(e.t==='PRX'){
+          if(!hasPrx) prxGain = Math.max(0, Math.min(3, e.gain ?? 0));
+          hasPrx = true; if(e.ov) used.add(e.ov);
+          enc.push([27, e.ov ? 'D' : null, e.ov ? +e.ov.slice(1) : 0, Math.max(0, Math.min(255, Math.round(Number(e.th)||0))), Math.max(0, Math.min(3, e.gain ?? 0))]);
+        }
+        else if(e.t==='DSPB'){
+          if(!isAscii((e.pre||'') + (e.suf||''))) errs.push(`回路${k+1}：表示ブロックの文字に日本語などが入っています（半角のみ）`);
+          hasDsp = true;
+          enc.push([26, Math.max(0, Math.min(7, (e.row||1)-1)), Math.max(1, Math.min(4, e.size||1)), e.al||0, e.pre||'', e.vr ? 'D' : null, e.vr ? +e.vr.slice(1) : 0, e.w||0, e.z ? 1 : 0, e.suf||'']);
+        }
+        else if(isFB(e)){
+          if(!e.d){ errs.push(`回路${k+1}：デバイスが決まっていないブロックがあります`); enc.push(null); continue; }
+          used.add(e.d);
+          const ov = e.ov || null;
+          if(e.t==='CTU'){ const rd = e.rd || null; if(rd) used.add(rd); enc.push([25, 'C', +e.d.slice(1), Math.max(1, Math.round(Number(e.p)||1)), rd ? rd[0] : null, rd ? +rd.slice(1) : 0, ov ? 'D' : null, ov ? +ov.slice(1) : 0]); ctuCnt[e.d] = (ctuCnt[e.d]||0)+1; }
+          else { enc.push([{TON:20,TOF:21,TP:22}[e.t], 'T', +e.d.slice(1), Math.max(1, Math.round((Number(e.p)||0)*1000)), ov ? 'D' : null, ov ? +ov.slice(1) : 0]); tonCnt[e.d] = (tonCnt[e.d]||0)+1; }
+        }
+        else { if(!e.d){ errs.push(`回路${k+1}：デバイスが決まっていない接点があります`); enc.push(null); continue; }
+               used.add(e.d); if(e.ed) enc.push([{NO:{U:4,D:5}, NC:{U:6,D:7}}[e.t][e.ed], e.d[0], +e.d.slice(1), nEdge++]); else enc.push([e.t==='NO'?1:2, e.d[0], +e.d.slice(1)]); }
+      }
+      const co = row.coil;
+      if(!co) enc.push(null);
+      else if(co.t==='DSP'){
+        if(!isAscii(co.s||'')) errs.push(`回路${k+1}：表示の文字に日本語などが入っています（半角のみ）`);
+        const parts = parseTpl(co.s||''); parts.forEach(q => { if(typeof q !== 'string') used.add(q[0]+q[1]); });
+        hasDsp = true;
+        enc.push([15, Math.max(0, Math.min(7, (co.row||1)-1)), Math.max(1, Math.min(4, co.size||1)), co.al||0, parts]);
+      }
+      else {
+        used.add(co.d);
+        const a = [{OUT:10,SET:11,RST:12,TON:13,CTU:14}[co.t], co.d[0], +co.d.slice(1)];
+        if(co.t==='TON'){ a.push(Math.max(1, Math.round((Number(co.p)||0)*1000))); tonCnt[co.d] = (tonCnt[co.d]||0)+1; }
+        if(co.t==='CTU'){ a.push(Math.max(1, Math.round(Number(co.p)||1))); if(co.rd){ a.push(co.rd[0], +co.rd.slice(1)); used.add(co.rd); } else a.push(null, 0); ctuCnt[co.d] = (ctuCnt[co.d]||0)+1; }
+        if(co.t==='OUT') outCnt[co.d] = (outCnt[co.d]||0)+1;
+        enc.push(a);
+      }
+      rr.push(enc);
+      const lk = [];
+      if(ii < idxs.length-1) row.v.forEach((v,c) => { if(v) lk.push(c+1); });
+      ll.push(lk);
+    });
+    prog.push([rr, ll]);
+  });
+  Object.entries(outCnt).forEach(([d,n]) => { if(n>1) warns.push(`${d} のコイルが ${n} か所にあります（最後の回路の結果が優先されます）`); });
+  Object.entries(tonCnt).forEach(([d,n]) => { if(n>1) warns.push(`タイマー ${d} が ${n} か所で使われています`); });
+  Object.entries(ctuCnt).forEach(([d,n]) => { if(n>1) warns.push(`カウンタ ${d} が ${n} か所で使われています`); });
+  const PU = {up:1, down:2, none:0};
+  const YD = [];
+  const XC = [], YC = [], pins = {};
+  for(let i=0;i<COUNT.X;i++){
+    const d = 'X'+i, io = P.io.X[i];
+    if(used.has(d)){
+      const pv = pinVal(io.pin);
+      if(pv==='' ){ errs.push(`${d} のピン番号が未設定です（デバイスタブで設定）`); XC.push(null); }
+      else { XC.push([pv, PU[io.pull]??0, io.inv?1:0]); (pins[pv] = pins[pv]||[]).push(d); }
+    } else XC.push(null);
+  }
+  for(let i=0;i<COUNT.Y;i++){
+    const d = 'Y'+i, io = P.io.Y[i];
+    if(used.has(d)){
+      const pv = pinVal(io.pin);
+      if(pv==='') { warns.push(`${d} はピン未設定のため、内部だけで使われます`); YC.push(null); }
+      else { YC.push(pv); (pins[pv] = pins[pv]||[]).push(d); }
+    } else YC.push(null);
+    const m = yMode(io);
+    if(YC[i] === null || !m) YD.push(0);
+    else if(m==='pwm') YD.push([1000, Math.round(Math.max(1, Math.min(100, io.duty||50)) * 65535 / 100), 0]);
+    else { const u = a => Math.round((500 + 2000 * Math.max(0, Math.min(180, a)) / 180) * 65535 / 20000); YD.push([50, u(io.a1 ?? 180), u(io.a0 ?? 0)]); }
+  }
+  let DS = null, IB = null;
+  if(hasDsp || hasPrx || hasCol){
+    const D = P.io.D || {}, sda = pinVal(D.sda), scl = pinVal(D.scl);
+    if(sda==='' || scl==='') errs.push('I2C（OLED・近接センサ）の SDA / SCL のピンが未設定です（デバイスタブ）');
+    else {
+      const id = P.board==='esp32' ? 0 : (typeof sda==='number' ? Math.floor(sda/2) % 2 : 0);
+      IB = [sda, scl, id];
+      if(hasDsp) DS = [sda, scl, D.addr==='3D' ? 0x3D : 0x3C, id, D.rot===false ? 0 : 1];
+      (pins[sda] = pins[sda]||[]).push('I2C SDA'); (pins[scl] = pins[scl]||[]).push('I2C SCL');
+    }
+  }
+  Object.entries(pins).forEach(([p,ds]) => { if(ds.length>1) errs.push(`ピン ${p} が ${ds.join(' と ')} で重複しています`); });
+  if(!prog.length) errs.push('コイルのある回路がありません');
+  const head = `# Ladder -> MicroPython (auto generated)\nimport time\nfrom machine import Pin\nW = ${COLS}\nNX, NY, NM, NT, NC, ND = ${COUNT.X}, ${COUNT.Y}, ${COUNT.M}, ${COUNT.T}, ${COUNT.C}, ${COUNT.D}\nNE = ${Math.max(1, nEdge)}\nXC = ${py(XC)}\nYC = ${py(YC)}\nYD = ${py(YD)}\nDS = ${py(DS)}\nIB = ${py(IB)}\nAPG = ${hasPrx || hasCol ? prxGain : 'None'}\nAPC = ${hasCol ? 1 : 0}\nP = [\n${prog.map(r => '    ' + py(r)).join(',\n')}\n]\n`;
+  return {code: head + RUNTIME, errs, warns};
+}
+function renderCode(){
+  const g = genCode();
+  let pre = '';
+  if(g.errs.length) pre += g.errs.map(e => '# エラー: ' + e).join('\n') + '\n';
+  if(g.warns.length) pre += g.warns.map(e => '# 注意: ' + e).join('\n') + '\n';
+  $('codeView').textContent = pre + g.code;
+}
+$('bCopy').onclick = async () => { try{ await navigator.clipboard.writeText(genCode().code); toast('コピーしました'); }catch(e){ toast('コピーできませんでした'); } };
+
+/* ===== コンソール ===== */
+function log(msg, cls){
+  const el = $('log'); const sp = document.createElement('span');
+  if(cls) sp.className = cls; sp.textContent = msg + '\n'; el.appendChild(sp);
+  while(el.childNodes.length > 600) el.removeChild(el.firstChild);
+  const pane = $('pane-log'); pane.scrollTop = pane.scrollHeight;
+}
+$('bClr').onclick = () => { $('log').textContent = ''; };
+
+/* ===== Web Serial ===== */
+let port = null, reader = null, writer = null, readP = null;
+let rx = '', lineBuf = '', busy = false, closing = false, flushT = null;
+const enc = new TextEncoder();
+function setStatus(text, cls){ const s = $('status'); s.textContent = text; s.className = 'status' + (cls?' '+cls:''); }
+function updateConnUI(){
+  $('bConn').textContent = port ? '切断' : '接続';
+  if(!busy) setStatus(port ? (MON.active ? '接続中・実行中' : '接続中') : '未接続', port ? 'on' : '');
+}
+async function connect(){
+  if(!('serial' in navigator)){ toast('Chrome または Edge で開いてください'); return false; }
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+  }catch(e){ port = null; if(e.name!=='NotFoundError') log('接続できませんでした: ' + e.message, 'err'); return false; }
+  closing = false;
+  writer = port.writable.getWriter();
+  readP = readLoop();
+  log('接続しました', 'ok');
+  updateConnUI();
+  return true;
+}
+async function readLoop(){
+  const dec = new TextDecoder();
+  while(port && port.readable && !closing){
+    reader = port.readable.getReader();
+    try{
+      while(true){ const {value, done} = await reader.read(); if(done) break; if(value) onData(dec.decode(value, {stream:true})); }
+    }catch(e){ break; }
+    finally{ try{ reader.releaseLock(); }catch(_){} }
+  }
+  if(!closing) await cleanup(true, 'lost');   // こちらから切っていないのに読めなくなった＝ケーブルが抜けた
+}
+const withTimeout = (p, ms=800) => Promise.race([Promise.resolve(p).catch(()=>{}), sleep(ms)]);
+/* 切断の後かたづけ。fromLoop=true は readLoop の中から呼ぶとき（自分自身を待たない） */
+async function cleanup(fromLoop=false, why=''){
+  if(!port) return;                    // もう片づけ済み（抜けた通知と受信エラーの両方から呼ばれることがある）
+  closing = true;
+  const p = port, r = reader, w = writer, rp = readP;
+  port = null; writer = null; reader = null; readP = null;
+  busy = false; MON.active = false; applyMon(); updateConnUI();
+  if($('bRun')) $('bRun').disabled = $('bWrite').disabled = false;
+  if(why === 'lost'){ log('USB ケーブルが抜けたため切断しました。つなぎ直したら「接続」を押してください', 'err'); toast('ボードとの接続が切れました'); }
+  try{ if(r) await withTimeout(r.cancel()); }catch(_){}
+  if(!fromLoop && rp) await withTimeout(rp);
+  try{ if(w) w.releaseLock(); }catch(_){}
+  try{ if(p) await withTimeout(p.close()); }catch(_){}
+}
+async function disconnect(){ if(!port) return; await cleanup(); log('切断しました', 'info'); }
+if('serial' in navigator){
+  navigator.serial.addEventListener('disconnect', e => { const t = e.target || e.port; if(port && (t === port || e.port === port)) cleanup(false, 'lost'); });
+}
+function onData(s){
+  rx += s; if(rx.length > 40000) rx = rx.slice(-20000);
+  lineBuf += s;
+  let i;
+  while((i = lineBuf.indexOf('\n')) >= 0){
+    const line = lineBuf.slice(0, i).replace(/\r/g, '');
+    lineBuf = lineBuf.slice(i+1);
+    handleLine(line);
+  }
+  clearTimeout(flushT);
+  if(lineBuf && lineBuf[0] !== '@') flushT = setTimeout(() => { if(lineBuf && lineBuf[0] !== '@'){ handleLine(lineBuf); lineBuf=''; } }, 400);
+}
+function handleLine(line){
+  if(line.startsWith('@')){ parseMon(line); return; }
+  if(busy) return;
+  const t = line.replace(/[\x00-\x08\x0b-\x1f]/g, '');
+  if(t.trim()==='') return;
+  if(t.includes('STOPPED')){ MON.active = false; applyMon(); updateConnUI(); }
+  log(t, /Error|Traceback/.test(t) ? 'err' : '');
+}
+async function write(s){ if(!writer) throw new Error('未接続です'); await writer.write(enc.encode(s)); }
+async function writeSlow(s){ for(let i=0;i<s.length;i+=64){ await write(s.slice(i, i+64)); await sleep(2); } }
+async function waitRe(re, ms){
+  const t0 = performance.now();
+  while(performance.now() - t0 < ms){
+    const m = re.exec(rx);
+    if(m){ rx = rx.slice(m.index + m[0].length); return m; }
+    await sleep(8);
+  }
+  throw new Error('ボードからの応答がありません');
+}
+async function enterRaw(){
+  for(let a=0;a<3;a++){
+    await write('\r\x03'); await sleep(80); await write('\x03'); await sleep(250);
+    rx = ''; await write('\x01');
+    try{ await waitRe(/raw REPL; CTRL-B to exit\r?\n>/, 1500); return; }catch(e){}
+  }
+  throw new Error('MicroPython が応答しません（ボードに MicroPython が入っているか確認してください）');
+}
+async function execRaw(cmd, ms=4000){
+  rx = '';
+  await writeSlow(cmd); await write('\x04');
+  const m = await waitRe(/OK([\s\S]*?)\x04([\s\S]*?)\x04>/, ms);
+  if(m[2].trim()) throw new Error(m[2].trim());
+  return m[1];
+}
+/* toMain=false：main.py に保存せず RAM で実行（速い）。toMain=true：main.py に保存してから実行 */
+async function upload(toMain){
+  if(busy) return;
+  const g = genCode();
+  if(g.errs.length){ showTab('log'); g.errs.forEach(e => log('エラー: ' + e, 'err')); toast('エラーがあります（コンソールを見てください）'); return; }
+  g.warns.forEach(w => log('注意: ' + w, 'info'));
+  if(!port){ const ok = await connect(); if(!ok) return; await sleep(400); }
+  busy = true; setStatus(toMain ? '書き込み中…' : '送信中…', 'busy');
+  $('bRun').disabled = $('bWrite').disabled = true;
+  const t0 = performance.now();
+  try{
+    MON.active = false; applyMon();
+    await enterRaw();
+    if(toMain){
+      await execRaw("f=open('main.py','w')");
+      const code = g.code;
+      for(let i=0;i<code.length;i+=240) await execRaw('f.write(' + JSON.stringify(code.slice(i, i+240)) + ')');
+      await execRaw('f.close()');
+      await write('\x02'); await sleep(120);
+      rx = ''; lineBuf = '';
+      await write('\x04');
+      log(`main.py に書き込みました（${((performance.now()-t0)/1000).toFixed(1)} 秒）→ 実行します。電源を入れ直してもこのラダーで動きます`, 'ok');
+    }else{
+      rx = '';
+      for(let i=0;i<g.code.length;i+=256){ await write(g.code.slice(i, i+256)); await sleep(6); }
+      await write('\x04');
+      await waitRe(/OK/, 5000);
+      log(`実行します（${((performance.now()-t0)/1000).toFixed(1)} 秒）※ main.py には保存していません`, 'ok');
+      busy = false; lineBuf = ''; const rest = rx; rx = ''; onData(rest);   // OK のあとに届いた出力も表示する
+    }
+  }catch(e){
+    showTab('log'); log((toMain ? '書き込み' : '実行') + 'に失敗しました: ' + e.message, 'err');
+    try{ await write('\x02'); }catch(_){}
+  }finally{
+    busy = false; $('bRun').disabled = $('bWrite').disabled = false; updateConnUI();
+  }
+}
+async function stopProg(){
+  if(!port){ toast('ボードに接続していません'); return; }
+  try{ await write('\x03'); await sleep(60); await write('\x03'); }catch(e){}
+  MON.active = false; applyMon(); updateConnUI();
+  log('停止しました（出力はすべて OFF）', 'info');
+}
+$('bConn').onclick = () => port ? disconnect() : connect();
+$('bRun').onclick = () => upload(false);
+$('bWrite').onclick = () => upload(true);
+$('bStop').onclick = stopProg;
+
+/* ===== モニター ===== */
+const MON = {active:false, t:0, X:[], Y:[], M:[], T:[], C:[], cv:[], tv:[]};
+function bits(hex, n){ const v = parseInt(hex, 16) || 0; const a = []; for(let i=0;i<n;i++) a.push((v >>> i) & 1); return a; }
+function parseMon(line){
+  const m = /^@([0-9a-f]+),([0-9a-f]+),([0-9a-f]+),([0-9a-f]+),([0-9a-f]+)\|([\d,]*)\|([\d,]*)(?:\|([-\d.,e]*))?/.exec(line);
+  if(!m) return;
+  MON.X = bits(m[1], COUNT.X); MON.Y = bits(m[2], COUNT.Y); MON.M = bits(m[3], COUNT.M);
+  MON.T = bits(m[4], COUNT.T); MON.C = bits(m[5], COUNT.C);
+  MON.cv = m[6].split(',').map(Number); MON.tv = m[7].split(',').map(Number); MON.dv = m[8] ? m[8].split(',') : [];
+  const was = MON.active; MON.active = true; MON.t = performance.now();
+  if(!was) updateConnUI();
+  applyMon();
+}
+setInterval(() => { if(MON.active && performance.now() - MON.t > 1500){ MON.active = false; applyMon(); updateConnUI(); } }, 500);
+function bit(d){ const a = MON[d[0]]; return a ? !!a[+d.slice(1)] : false; }
+/* ===== 電流の流れ（モニター中）：ボードから届いた接点の状態で、線の通電を計算する ===== */
+function cellKind(i, c){
+  const e = P.rows[i].c[c];
+  if(!e) return covered(i,c) >= 0 ? 'wire' : (wired(i)[c] ? 'wire' : 'none');
+  if(e.t==='H') return 'wire';
+  if(isFB(e)) return 'FB';
+  return e.t;
+}
+function computeFlow(){
+  const pre = {};
+  for(const [st,en] of rungs()){
+    const idx = []; for(let i=st;i<=en;i++) idx.push(i);
+    const n = idx.length, nd = Array(n).fill(1), P2 = idx.map(() => Array(COLS+1).fill(0));
+    for(let b=0;b<COLS;b++){
+      for(let a=0;a<n;a++) P2[a][b] = nd[a];
+      for(let a=0;a<n;a++){
+        const i = idx[a], k = cellKind(i,b), e = P.rows[i].c[b];
+        if(k==='none') nd[a] = 0;
+        else if(k==='FB'){ if(!passFB(e.t)) nd[a] = fbQ(e) ? 1 : 0; }
+        else if(nd[a] && (k==='NO' || k==='NC')) nd[a] = (e.ed ? k==='NC' : (k==='NO') === bit(e.d)) ? 1 : 0;
+      }
+      let a = 0;
+      while(a < n){
+        let j = a, v = nd[a];
+        while(j < n-1 && P.rows[idx[j]].v[b]){ j++; if(nd[j]) v = 1; }
+        for(let q=a;q<=j;q++) nd[q] = v;
+        a = j + 1;
+      }
+    }
+    for(let a=0;a<n;a++){ P2[a][COLS] = nd[a]; pre[idx[a]] = P2[a]; }
+  }
+  return pre;
+}
+/* 実際に電流が「流れている」部分だけを光らせる：
+   左から電流が来ていて（pre）、かつ右側でコイルやブロックの入力まで抜けられる（sink）区間 */
+function drawFlow(){
+  const g = document.getElementById('flow'); if(!g) return;
+  if(!MON.active){ g.innerHTML = ''; return; }
+  const pre = computeFlow(), rows = P.rows;
+  const closed = (i,c) => { const k = cellKind(i,c), e = rows[i].c[c]; return k==='wire' ? covered(i,c) < 0 : (k==='NO' || k==='NC') ? (e.ed ? k==='NC' : ((k==='NO') === bit(e.d))) : false; };
+  const fbAt = (i,c) => c >= 0 && c < COLS && isFB(rows[i].c[c]);
+  let s = '';
+  const L = (x1,y1,x2,y2) => { s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
+  for(const [st,en] of rungs()){
+    const idx = []; for(let i=st;i<=en;i++) idx.push(i);
+    const n = idx.length, sink = idx.map(() => Array(COLS+1).fill(false));
+    const out = (a,b) => { const i = idx[a]; if(b===COLS) return !!rows[i].coil; return (closed(i,b) && sink[a][b+1]) || fbAt(i,b); };
+    const inn = (a,b) => { const i = idx[a]; if(b >= 1 && closed(i,b-1) && pre[i][b-1]) return true; if(!fbAt(i,b-FBW)) return false; const f = rows[i].c[b-FBW]; return passFB(f.t) ? !!pre[i][b-FBW] : fbQ(f); };
+    for(let b=COLS;b>=0;b--){
+      for(let a=0;a<n;a++) sink[a][b] = out(a,b);
+      if(b >= 1){
+        let a = 0;
+        while(a < n){
+          let j = a, v = sink[a][b];
+          while(j < n-1 && rows[idx[j]].v[b-1]){ j++; if(sink[j][b]) v = true; }
+          for(let q=a;q<=j;q++) sink[q][b] = v;
+          a = j + 1;
+        }
+      }
+    }
+    idx.forEach((i,a) => {
+      const row = rows[i], p = pre[i], y = ycOf(i);
+      for(let c=0;c<COLS;c++){
+        if(covered(i,c) >= 0) continue;
+        const x = LB + c*CW, k = cellKind(i,c);
+        if(k==='FB'){
+          const xe = x + FBW*CW;
+          if(p[c]) L(x, y, x+84, y);
+          if(p[c+FBW] && sink[a][c+FBW] && (passFB(row.c[c].t) ? p[c] : fbQ(row.c[c]))) L(xe-70, y, xe, y);
+        } else if(closed(i,c) && p[c] && sink[a][c+1]) L(x, y, x+CW, y);
+      }
+      if(row.coil && p[COLS]){
+        const x0 = LB + COLS*CW, xc = x0 + COILW/2, half = (row.coil.t==='TON' || row.coil.t==='CTU') ? 42 : 15;
+        if(row.coil.t==='DSP') L(x0, y, x0+8, y); else { L(x0, y, xc-half, y); L(xc+half, y, RB, y); }
+      }
+      if(a < n-1) row.v.forEach((v,c) => {
+        if(!v) return;
+        const b = c+1;
+        let upIn = false, upOut = false, dnIn = false, dnOut = false;
+        for(let q=a;q>=0 && (q===a || rows[idx[q]].v[c]);q--){ if(inn(q,b)) upIn = true; if(out(q,b)) upOut = true; }
+        for(let q=a+1;q<n;q++){ if(inn(q,b)) dnIn = true; if(out(q,b)) dnOut = true; if(!rows[idx[q]].v[c]) break; }
+        if((upIn && dnOut) || (dnIn && upOut)) L(LB+b*CW, y, LB+b*CW, ycOf(idx[a+1]));
+      });
+    });
+  }
+  g.innerHTML = s;
+}
+let flowPre = null;
+function applyMon(){
+  flowPre = (MON.active && P) ? computeFlow() : null;
+  drawFlow();
+  if(P) renderOledPanel(flowPre);
+  const rows = P ? P.rows : [];
+  rows.forEach((row,r) => {
+    row.c.forEach((el,c) => {
+      if(!el || el.t==='H') return;
+      const g = document.getElementById(`e-${r}-${c}`); if(!g) return;
+      if(el.t==='DSPB'){
+        const on = !!(MON.active && flowPre && flowPre[r] && flowPre[r][c]);
+        g.classList.toggle('on', on);
+        const fv = document.getElementById(`fv-${r}-${c}`);
+        if(fv){ fv.classList.toggle('live', MON.active); fv.textContent = MON.active && el.vr ? '=' + fmtNum((MON.dv||[])[+el.vr.slice(1)]) : ''; }
+        return;
+      }
+      if(el.t==='COL'){
+        g.classList.toggle('on', !!(MON.active && flowPre && flowPre[r] && flowPre[r][c]));
+        ['R','G','B'].forEach(lab => {
+          const fv = document.getElementById(`fv-${r}-${c}-${lab}`), v = el[lab.toLowerCase()];
+          if(fv){ fv.classList.toggle('live', MON.active); fv.textContent = MON.active && v && bit(v) ? '● ON' : ''; }
+        });
+        return;
+      }
+      if(el.t==='PRX'){
+        g.classList.toggle('on', MON.active && fbQ(el));
+        const fv = document.getElementById(`fv-${r}-${c}`);
+        if(fv){ fv.classList.toggle('live', MON.active); fv.textContent = MON.active && el.ov ? '=' + fmtNum((MON.dv||[])[+el.ov.slice(1)]) : ''; }
+        return;
+      }
+      if(isFB(el)){
+        const n = +String(el.d).slice(1), fv = document.getElementById(`fv-${r}-${c}`);
+        g.classList.toggle('on', MON.active && bit(el.d));
+        if(fv){
+          fv.classList.toggle('live', MON.active);
+          if(el.t==='CTU') fv.textContent = MON.active ? (el.ov ? '=' : '') + String(MON.cv[n]||0) : '';
+          else { let tv = MON.tv[n]||0; if(el.t!=='TOF') tv = Math.min(tv, Math.round((Number(el.p)||0)*10)); fv.textContent = MON.active ? (el.ov ? '=' : '') + (tv/10).toFixed(1) + 's' : ''; }
+        }
+        return;
+      }
+      const on = MON.active && el.d && (el.ed ? el.t==='NC' : (el.t==='NO' ? bit(el.d) : !bit(el.d)));
+      g.classList.toggle('on', !!on);
+    });
+    const co = row.coil; if(!co) return;
+    const g = document.getElementById(`e-${r}-${COLS}`); if(!g) return;
+    let on = false, val = '';
+    if(co.t==='DSP'){ g.classList.toggle('on', !!(MON.active && flowPre && flowPre[r] && flowPre[r][COLS])); return; }
+    if(MON.active && co.d){
+      const n = +co.d.slice(1);
+      if(co.t==='TON'){ const tv = Math.min(MON.tv[n]||0, Math.round((Number(co.p)||0)*10)); on = bit(co.d) || tv > 0; val = (tv/10).toFixed(1) + '秒'; }
+      else if(co.t==='CTU'){ on = bit(co.d); val = (MON.cv[n]||0) + '回'; }
+      else if(co.t==='RST'){ on = false; }
+      else on = bit(co.d);
+    }
+    g.classList.toggle('on', on);
+    const v = document.getElementById('v-' + r); if(v) v.textContent = val;
+  });
+}
+
+/* ===== ファイル ===== */
+$('bNew').onclick = () => { if(!confirm('いまのラダーを消して新しく作りますか？')) return; newProject(P.board, false); sel = null; renderSide(); commit(); };
+$('bSample').onclick = () => { if(!confirm('サンプル（X0 の A接点で Y0 が点く回路）を読み込みますか？いまのラダーは消えます。')) return; newProject(P.board, true); sel = null; renderSide(); commit(); };
+/* 保存ダイアログ（Chrome / Edge の「名前を付けて保存」）。使えないブラウザでは今までどおりダウンロードする。
+   戻り値：{write(blob)} / null（やめた） */
+const lastName = {json:'ladder', png:'ladder'};
+async function saveTarget(ext, desc, mime){
+  if(window.showSaveFilePicker){
+    try{
+      const h = await showSaveFilePicker({id:'ladder-' + ext, suggestedName: lastName[ext] + '.' + ext, types:[{description:desc, accept:{[mime]:['.' + ext]}}]});
+      lastName[ext] = h.name.replace(new RegExp('\\.' + ext + '$', 'i'), '');
+      return {name:h.name, write: async blob => { const w = await h.createWritable(); await w.write(blob); await w.close(); }};
+    }catch(e){
+      if(e.name === 'AbortError') return null;          // ダイアログで「キャンセル」
+      if(e.name !== 'SecurityError' && e.name !== 'TypeError') throw e;
+    }
+  }
+  let name = lastName[ext];
+  try{ const r = prompt('ファイル名', name); if(r===null) return null; name = r.trim() || name; }catch(e){}
+  name = name.replace(new RegExp('\\.' + ext + '$', 'i'), ''); lastName[ext] = name;
+  return {name: name + '.' + ext, download: true, write: async blob => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.' + ext;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }};
+}
+$('bSave').onclick = async () => {
+  try{
+    const t = await saveTarget('json', 'ラダー（JSON）', 'application/json'); if(!t) return;
+    await t.write(new Blob([JSON.stringify(P, null, 1)], {type:'application/json'}));
+    if(!t.download) toast(`${t.name} に保存しました`);
+  }catch(e){ toast('保存できませんでした: ' + e.message); }
+};
+/* ラダー図を PNG で保存（選択・＋・モニタの色などの操作用の表示は入れない） */
+$('bPng').onclick = async () => {
+  try{
+    const t = await saveTarget('png', 'PNG 画像', 'image/png'); if(!t) return;
+    const src = $('ladder'), cl = src.cloneNode(true);
+    const PROPS = ['fill','fill-opacity','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','font-family','font-size','font-weight','font-style','text-anchor','dominant-baseline','visibility','display'];
+    const a = [src, ...src.querySelectorAll('*')], b = [cl, ...cl.querySelectorAll('*')];
+    a.forEach((el, i) => { const cs = getComputedStyle(el); b[i].setAttribute('style', PROPS.map(k => `${k}:${cs.getPropertyValue(k)}`).join(';')); });
+    cl.querySelectorAll('.hit,.rhit,.rband,.rbar,.insg,.ghost,#flow,.val').forEach(el => el.remove());
+    cl.querySelectorAll('.dragsrc').forEach(el => el.style.opacity = 1);
+    const W = +src.getAttribute('width'), H = +src.getAttribute('height');
+    cl.setAttribute('style', 'background:#fff'); cl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('width', W); bg.setAttribute('height', H); bg.setAttribute('fill', '#fff'); cl.insertBefore(bg, cl.firstChild);
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl));
+    const img = new Image();
+    await new Promise((ok, ng) => { img.onload = ok; img.onerror = () => ng(new Error('画像を作れませんでした')); img.src = url; });
+    const sc = 2, cv = document.createElement('canvas'); cv.width = W*sc; cv.height = H*sc;
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.scale(sc, sc); ctx.drawImage(img, 0, 0, W, H);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+    await t.write(blob);
+    if(!t.download) toast(`${t.name} に保存しました`);
+  }catch(e){ toast('画像で保存できませんでした: ' + e.message); }
+};
+$('bOpen').onclick = () => $('fOpen').click();
+$('fOpen').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  lastName.json = lastName.png = f.name.replace(/\.json$/i, '');
+  try{ const p = JSON.parse(await f.text()); if(!p.rows || !p.io) throw new Error('形式が違います'); P = applyConfig(normalize(p)); sel = null; renderSide(); commit(); toast('読み込みました'); }
+  catch(err){ toast('読み込めませんでした: ' + err.message); }
+};
+
+/* ===== 起動 ===== */
+if(!('serial' in navigator)) $('warn').hidden = false;
+(async () => {
+  await loadConfig();
+  P = load();
+  if(P && !locked()) migrateColRef(P);
+  P = P ? applyConfig(P) : newProject((CFG && CFG.board) || 'makerpi', true);
+  lastSnap = snap(); updateUndoUI();
+  renderPalette(); renderSide(); renderLadder(); renderCode(); updateConnUI();
+  if(CFG) log(`${CFG_NAME} を読み込みました${TEACHER ? '（先生モード：編集できます）' : '（デバイス設定は固定）'}`, 'info');
+  if(CFG_ERR){ log('⚠ ' + CFG_ERR, 'err'); toast(CFG_ERR); }
+  if(TEACHER) toast('先生モードで開きました（デバイスタブで設定を編集できます）');
+})();
+</script>
+</body>
+</html>
