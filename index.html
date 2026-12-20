@@ -24,6 +24,9 @@ header{background:var(--hdr);color:#fff;display:flex;align-items:center;gap:14px
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:700}
 .btn.ghost{background:transparent;color:inherit;border-color:rgba(255,255,255,.35)}
+.ghbox{margin-top:8px}.ghbox summary{cursor:pointer;font-weight:700}
+.ghg{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin:8px 0 4px}
+.ghg input{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--line,#cbd5e1);border-radius:6px;font:inherit}
 .btn.ghost.warm{border-color:#f59e0b;color:#fcd34d;font-weight:700}
 .btn.sm{font-size:12px;padding:4px 8px}
 header .btn:not(.primary):not(.danger):not(.ghost){background:#fff}
@@ -504,12 +507,86 @@ function applyConfig(p){
   if(!p.io.D){ const B = BOARDS[p.board] || BOARDS.makerpi; p.io.D = {sda:B.D.sda, scl:B.D.scl, addr:'3C', rot:true}; }
   return p;
 }
-function exportConfig(){
+function configText(){
   const cm = {}; for(const [k,v] of Object.entries(P.cm)) if(v && !/^M\d+$/.test(k)) cm[k] = v;   // M の名前は書き出さない
   const c = {about:'ミニPLCトレーナー のデバイス設定（先生用）', board:P.board, io:P.io, cm};
-  const blob = new Blob([JSON.stringify(c, null, 1)], {type:'application/json'});
+  return JSON.stringify(c, null, 1) + '\n';
+}
+function exportConfig(){
+  const blob = new Blob([configText()], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'config.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/* ===== GitHub に config.json を直接保存（先生モード） =====
+   トークンはこのブラウザの localStorage にだけ置く（config.json や ladder.html には入れない） */
+const GH_KEY = 'miniplc_gh', GH_TOKEN = 'miniplc_gh_token';
+function ghGuess(){
+  // https://ユーザー.github.io/フォルダ/ladder.html → リポジトリ ユーザー.github.io、パス フォルダ/config.json
+  const h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/i);
+  const dir = location.pathname.replace(/[^/]*$/, '').replace(/^\//, '');
+  return {repo: m ? `${m[1]}/${h.toLowerCase()}` : '', branch:'', path: dir + CFG_NAME.replace(/\?.*$/, '')};
+}
+function ghCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem(GH_KEY) || '{}'); }catch(e){} return Object.assign(ghGuess(), c); }
+function ghToken(){ try{ return localStorage.getItem(GH_TOKEN) || ''; }catch(e){ return ''; } }
+async function ghApi(url, opt={}){
+  const t = ghToken();
+  const r = await fetch('https://api.github.com' + url, Object.assign({}, opt, {headers: Object.assign({'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'}, t ? {'Authorization':'Bearer ' + t} : {}, opt.body ? {'Content-Type':'application/json'} : {})}));
+  let j = null; try{ j = await r.json(); }catch(e){}
+  return {ok:r.ok, status:r.status, j};
+}
+async function ghSave(){
+  const c = ghCfg(), btn = $('bGh');
+  if(!ghToken()){ toast('先にトークンを入れてください'); $('ghTok') && $('ghTok').focus(); return; }
+  if(!/^[\w.-]+\/[\w.-]+$/.test(c.repo) || !c.path){ toast('リポジトリとファイルの場所を確かめてください'); return; }
+  const path = c.path.split('/').map(encodeURIComponent).join('/');
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '保存中…';
+  try{
+    let branch = c.branch;
+    if(!branch){
+      const rr = await ghApi(`/repos/${c.repo}`);
+      if(!rr.ok) throw new Error(rr.status===404 ? `リポジトリ ${c.repo} が見つかりません（名前か、トークンの対象リポジトリを確かめてください）` : rr.status===401 ? 'トークンが正しくないか、期限が切れています' : `リポジトリを読めませんでした（${rr.status}）`);
+      branch = rr.j.default_branch;
+    }
+    const g = await ghApi(`/repos/${c.repo}/contents/${path}?ref=${encodeURIComponent(branch)}`);
+    if(!g.ok && g.status !== 404) throw new Error(g.status===401 ? 'トークンが正しくないか、期限が切れています' : `今の config.json を読めませんでした（${g.status}）`);
+    const bytes = new TextEncoder().encode(configText());
+    let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+    const now = new Date(), ts = now.toLocaleString('ja-JP');
+    const body = {message:`config.json を先生モードから更新（${ts}）`, content:btoa(bin), branch};
+    if(g.ok && g.j && g.j.sha) body.sha = g.j.sha;
+    const pr = await ghApi(`/repos/${c.repo}/contents/${path}`, {method:'PUT', body:JSON.stringify(body)});
+    if(!pr.ok){
+      const why = pr.status===401 ? 'トークンが正しくないか、期限が切れています'
+        : (pr.status===403 || pr.status===404) ? 'このトークンには書き込みの許可がありません（Contents を Read and write にしてください）'
+        : pr.status===409 ? 'ほかで同時に変更されました。もう一度押してください'
+        : pr.status===422 ? 'ファイルの場所かブランチ名を確かめてください' : `エラー ${pr.status}`;
+      throw new Error(why + (pr.j && pr.j.message ? `（${pr.j.message}）` : ''));
+    }
+    log(`GitHub の ${c.repo} / ${c.path} を更新しました（${ts}）。1〜2分ほどで学生の画面に反映されます（学生はページを読み込み直してください）`, 'ok');
+    toast('GitHub に保存しました。1〜2分で反映されます');
+  }catch(e){
+    log('GitHub への保存に失敗しました: ' + e.message, 'err'); showTab('log'); toast('GitHub に保存できませんでした');
+  }finally{ btn.disabled = false; btn.textContent = old; }
+}
+function ghHtml(){
+  const c = ghCfg(), has = !!ghToken();
+  return `<details class="ghbox"${has ? '' : ' open'}><summary>GitHub に直接保存${has ? '（トークン登録済み）' : ''}</summary>
+  <div class="ghg">
+    <label>リポジトリ</label><input id="ghRepo" value="${esc(c.repo)}" placeholder="ユーザー名/リポジトリ名">
+    <label>ブランチ</label><input id="ghBr" value="${esc(c.branch)}" placeholder="空欄＝いつものブランチ（main など）">
+    <label>ファイル</label><input id="ghPath" value="${esc(c.path)}" placeholder="フォルダ/config.json">
+    <label>トークン</label><span style="display:flex;gap:6px"><input id="ghTok" type="password" autocomplete="off" placeholder="${has ? '登録済み（変えるときだけ入力）' : 'github_pat_…'}" style="flex:1">${has ? '<button id="ghTokDel" class="btn sm">トークンを消す</button>' : ''}</span>
+  </div>
+  <p class="note">トークンは<b>このパソコンのこのブラウザ</b>にだけ保存されます（config.json には入りません）。GitHub の Settings → Developer settings → Fine-grained tokens で、<b>このリポジトリだけ</b>・<b>Contents: Read and write</b>・<b>有効期限あり</b>で作ってください。学生も使うパソコンでは、使い終わったら「トークンを消す」を押してください。</p>
+  </details>`;
+}
+function ghBind(){
+  if(!$('ghRepo')) return;
+  const saveCfg = () => { try{ localStorage.setItem(GH_KEY, JSON.stringify({repo:$('ghRepo').value.trim(), branch:$('ghBr').value.trim(), path:$('ghPath').value.trim().replace(/^\//, '')})); }catch(e){} };
+  ['ghRepo','ghBr','ghPath'].forEach(id => $(id).onchange = saveCfg);
+  $('ghTok').onchange = () => { const v = $('ghTok').value.trim(); if(!v) return; try{ localStorage.setItem(GH_TOKEN, v); }catch(e){} toast('トークンを登録しました'); renderSide(); };
+  if($('ghTokDel')) $('ghTokDel').onclick = () => { try{ localStorage.removeItem(GH_TOKEN); }catch(e){} toast('トークンを消しました'); renderSide(); };
+  $('bGh').onclick = ghSave;
 }
 function newProject(board, withSample){
   const p = {ver:1, board, rows:[], io:{X:[],Y:[]}, cm:{}};
@@ -1716,7 +1793,7 @@ $('dlg').addEventListener('click', e => { if(e.target.id==='dlg') closeDlg(); })
 function renderSide(){
   if(locked()){ renderSideLocked(); return; }
   let h = '';
-  if(TEACHER) h += `<div class="tbox"><b>先生モード</b>${CFG ? `（${esc(CFG_NAME)} を読み込み済み）` : CFG_ERR ? `<br><span style="color:var(--danger);font-weight:700">⚠ ${esc(CFG_ERR)}</span>` : `（${esc(CFG_NAME)} はまだありません）`}<br>ここで設定して「config.json を書き出す」を押し、できたファイルを ladder.html と同じフォルダに置くと、学生の画面ではこの設定が固定されます。<div style="margin-top:6px"><button id="bExport" class="btn sm primary">config.json を書き出す</button></div></div>`;
+  if(TEACHER) h += `<div class="tbox"><b>先生モード</b>${CFG ? `（${esc(CFG_NAME)} を読み込み済み）` : CFG_ERR ? `<br><span style="color:var(--danger);font-weight:700">⚠ ${esc(CFG_ERR)}</span>` : `（${esc(CFG_NAME)} はまだありません）`}<br>ここで設定して「GitHub に保存」を押すと、学生の画面ではこの設定が固定されます（GitHub 以外のサーバーでは「config.json を書き出す」でできたファイルを ladder.html と同じフォルダに置きます）。<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button id="bGh" class="btn sm primary">GitHub に保存</button><button id="bExport" class="btn sm">config.json を書き出す</button></div>${ghHtml()}</div>`;
   else h += `<div class="fld"><button id="bExport" class="btn sm">この設定を config.json に書き出す（先生用）</button></div>`;
   h += `<div class="fld"><label for="sBoard">ボード</label><select id="sBoard">${Object.entries(BOARDS).map(([k,b])=>`<option value="${k}"${k===P.board?' selected':''}>${esc(b.name)}</option>`).join('')}</select>
   <button id="bPreset" class="btn sm">ピンを初期設定に戻す</button></div>`;
@@ -1756,6 +1833,7 @@ function renderSide(){
   }
   $('pane-dev').innerHTML = h;
   $('bExport').onclick = exportConfig;
+  ghBind();
   if($('bColClr')) $('bColClr').onclick = () => { if(!confirm('色センサの見本をすべて消しますか？')) return; delete P.io.col; save(); renderSide(); renderLadder(); renderCode(); };
   $('sBoard').onchange = e => { P.board = e.target.value; save(); toast('「ピンを初期設定に戻す」でこのボードのピン配置になります'); };
   $('bPreset').onclick = () => {
