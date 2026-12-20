@@ -527,7 +527,10 @@ function ghGuess(){
   return {repo: m ? `${m[1]}/${h.toLowerCase()}` : '', branch:'', path: dir + CFG_NAME.replace(/\?.*$/, '')};
 }
 function ghCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem(GH_KEY) || '{}'); }catch(e){} return Object.assign(ghGuess(), c); }
-function ghToken(){ try{ return localStorage.getItem(GH_TOKEN) || ''; }catch(e){ return ''; } }
+/* 貼り付けたときに入りやすい全角文字・空白・見えない文字を取り除く */
+function cleanToken(v){ return String(v || '').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF"'`「」]/g, ''); }
+const tokenOk = t => /^[A-Za-z0-9_]+$/.test(t);
+function ghToken(){ try{ return cleanToken(localStorage.getItem(GH_TOKEN)); }catch(e){ return ''; } }
 async function ghApi(url, opt={}){
   const t = ghToken();
   const r = await fetch('https://api.github.com' + url, Object.assign({}, opt, {headers: Object.assign({'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'}, t ? {'Authorization':'Bearer ' + t} : {}, opt.body ? {'Content-Type':'application/json'} : {})}));
@@ -537,6 +540,7 @@ async function ghApi(url, opt={}){
 async function ghSave(){
   const c = ghCfg(), btn = $('bGh');
   if(!ghToken()){ toast('先にトークンを入れてください'); $('ghTok') && $('ghTok').focus(); return; }
+  if(!tokenOk(ghToken())){ log('登録されているトークンに使えない文字が入っています。「トークンを消す」を押して、GitHub でコピーした文字列（github_pat_… で始まる英数字）を貼り直してください', 'err'); showTab('log'); toast('トークンに使えない文字が入っています'); return; }
   if(!/^[\w.-]+\/[\w.-]+$/.test(c.repo) || !c.path){ toast('リポジトリとファイルの場所を確かめてください'); return; }
   const path = c.path.split('/').map(encodeURIComponent).join('/');
   btn.disabled = true; const old = btn.textContent; btn.textContent = '保存中…';
@@ -584,7 +588,11 @@ function ghBind(){
   if(!$('ghRepo')) return;
   const saveCfg = () => { try{ localStorage.setItem(GH_KEY, JSON.stringify({repo:$('ghRepo').value.trim(), branch:$('ghBr').value.trim(), path:$('ghPath').value.trim().replace(/^\//, '')})); }catch(e){} };
   ['ghRepo','ghBr','ghPath'].forEach(id => $(id).onchange = saveCfg);
-  $('ghTok').onchange = () => { const v = $('ghTok').value.trim(); if(!v) return; try{ localStorage.setItem(GH_TOKEN, v); }catch(e){} toast('トークンを登録しました'); renderSide(); };
+  $('ghTok').onchange = () => {
+    const v = cleanToken($('ghTok').value); if(!v) return;
+    if(!tokenOk(v)){ toast('トークンは英数字と _ だけです。日本語入力をオフにして、GitHub でコピーした文字列を貼り付けてください'); $('ghTok').value = ''; return; }
+    try{ localStorage.setItem(GH_TOKEN, v); }catch(e){} toast('トークンを登録しました'); renderSide();
+  };
   if($('ghTokDel')) $('ghTokDel').onclick = () => { try{ localStorage.removeItem(GH_TOKEN); }catch(e){} toast('トークンを消しました'); renderSide(); };
   $('bGh').onclick = ghSave;
 }
