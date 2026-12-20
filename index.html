@@ -526,7 +526,23 @@ function ghGuess(){
   const dir = location.pathname.replace(/[^/]*$/, '').replace(/^\//, '');
   return {repo: m ? `${m[1]}/${h.toLowerCase()}` : '', branch:'', path: dir + CFG_NAME.replace(/\?.*$/, '')};
 }
-function ghCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem(GH_KEY) || '{}'); }catch(e){} return Object.assign(ghGuess(), c); }
+/* 「https://github.com/ユーザー/リポジトリ」や全角・空白まじりで入れても使える形に直す */
+function cleanRepo(v){
+  v = String(v || '').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g, '');
+  v = v.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/^github\.com\//i, '').replace(/\.git$/i, '');
+  const m = v.match(/^([\w.-]+)\/([\w.-]+)/); return m ? `${m[1]}/${m[2]}` : v;
+}
+function cleanPath(v){
+  v = String(v || '').normalize('NFKC').trim().replace(/\\/g, '/');
+  v = v.replace(/^https?:\/\/[^/]+\//i, '').replace(/\/{2,}/g, '/').replace(/^\/+/, '');
+  if(v && !/\.json$/i.test(v)) v = v.replace(/\/?$/, '/') + 'config.json';   // フォルダだけ書いたときは config.json を足す
+  return v;
+}
+function ghCfg(){
+  let c = {}; try{ c = JSON.parse(localStorage.getItem(GH_KEY) || '{}'); }catch(e){}
+  const g = ghGuess();
+  return {repo: cleanRepo(c.repo) || g.repo, branch: (c.branch || '').trim(), path: cleanPath(c.path) || g.path};   // 空欄はページのアドレスからの推測を使う
+}
 /* 貼り付けたときに入りやすい全角文字・空白・見えない文字を取り除く */
 function cleanToken(v){ return String(v || '').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF"'`「」]/g, ''); }
 const tokenOk = t => /^[A-Za-z0-9_]+$/.test(t);
@@ -541,7 +557,8 @@ async function ghSave(){
   const c = ghCfg(), btn = $('bGh');
   if(!ghToken()){ toast('先にトークンを入れてください'); $('ghTok') && $('ghTok').focus(); return; }
   if(!tokenOk(ghToken())){ log('登録されているトークンに使えない文字が入っています。「トークンを消す」を押して、GitHub でコピーした文字列（github_pat_… で始まる英数字）を貼り直してください', 'err'); showTab('log'); toast('トークンに使えない文字が入っています'); return; }
-  if(!/^[\w.-]+\/[\w.-]+$/.test(c.repo) || !c.path){ toast('リポジトリとファイルの場所を確かめてください'); return; }
+  if(!/^[\w.-]+\/[\w.-]+$/.test(c.repo)){ log(`リポジトリ「${c.repo || '（空欄）'}」の形が違います。「ユーザー名/リポジトリ名」（例：matumo326/matumo326.github.io）で入れてください`, 'err'); showTab('log'); toast('リポジトリの名前を確かめてください'); return; }
+  if(!c.path){ log('ファイルの場所が空欄です（例：PLC/config.json）', 'err'); showTab('log'); toast('ファイルの場所を確かめてください'); return; }
   const path = c.path.split('/').map(encodeURIComponent).join('/');
   btn.disabled = true; const old = btn.textContent; btn.textContent = '保存中…';
   try{
@@ -586,7 +603,11 @@ function ghHtml(){
 }
 function ghBind(){
   if(!$('ghRepo')) return;
-  const saveCfg = () => { try{ localStorage.setItem(GH_KEY, JSON.stringify({repo:$('ghRepo').value.trim(), branch:$('ghBr').value.trim(), path:$('ghPath').value.trim().replace(/^\//, '')})); }catch(e){} };
+  const saveCfg = () => {
+    const c = {repo:cleanRepo($('ghRepo').value), branch:$('ghBr').value.trim(), path:cleanPath($('ghPath').value)};
+    try{ localStorage.setItem(GH_KEY, JSON.stringify(c)); }catch(e){}
+    const g = ghCfg(); $('ghRepo').value = g.repo; $('ghPath').value = g.path;   // 直した形を見せる
+  };
   ['ghRepo','ghBr','ghPath'].forEach(id => $(id).onchange = saveCfg);
   $('ghTok').onchange = () => {
     const v = cleanToken($('ghTok').value); if(!v) return;
