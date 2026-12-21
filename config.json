@@ -79,7 +79,7 @@
    "sda": "4",
    "scl": "5",
    "addr": "3C",
-   "rot": true
+   "rot": false
   },
   "col": {
    "R": [
